@@ -68,7 +68,7 @@ export default function ProjectModal({ project, onClose }: { project: Project; o
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative h-[min(85vh,calc(100dvh-7.5rem))] w-full max-w-[1280px] cursor-default"
+        className="preview-box relative h-(--screen) w-full max-w-[1280px] cursor-default"
       >
         <button ref={closeRef} type="button" onClick={onClose} aria-label={t.close} title={`${t.close} (Esc)`} className={`${BUTTON} right-0`}>
           ESC

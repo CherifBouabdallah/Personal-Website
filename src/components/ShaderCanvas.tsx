@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { openOnGpu } from "../lib/webgl";
 
 const VERTEX = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }";
 const FPS = 30;
@@ -8,6 +9,8 @@ interface ShaderCanvasProps {
   fragment: string;
   /** Extra uniforms. Keep the object stable between renders. */
   uniforms?: Record<string, number | number[]>;
+  /** Uniforms that change: read before every frame. Arrays are vec3s. */
+  live?: () => Record<string, number | number[]>;
   /** False draws exactly one still frame. */
   animate?: boolean;
   speed?: number;
@@ -17,14 +20,14 @@ interface ShaderCanvasProps {
 
 /**
  * One full-size fragment shader in raw WebGL. Runs at 30 fps (these are textures,
- * not games) and only while on screen. Without WebGL it's simply transparent.
+ * not games) and only while on screen. Without a GPU it's simply transparent.
  */
-export default function ShaderCanvas({ fragment, uniforms, animate = true, speed = 1, maxDensity = 1.5, className = "block h-full w-full" }: ShaderCanvasProps) {
+export default function ShaderCanvas({ fragment, uniforms, live, animate = true, speed = 1, maxDensity = 1.5, className = "block h-full w-full" }: ShaderCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    const gl = canvas?.getContext("webgl", { antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+    const gl = canvas && openOnGpu(canvas, "webgl", {});
     if (!canvas || !gl) return;
 
     const compile = (type: number, source: string) => {
@@ -53,16 +56,20 @@ export default function ShaderCanvas({ fragment, uniforms, animate = true, speed
     gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
 
     const at = (name: string) => gl.getUniformLocation(program, name);
-    for (const [name, value] of Object.entries(uniforms ?? {})) {
-      if (typeof value === "number") gl.uniform1f(at(name), value);
-      else gl.uniform3fv(at(name), value);
-    }
+    const set = (values: Record<string, number | number[]>) => {
+      for (const [name, value] of Object.entries(values)) {
+        if (typeof value === "number") gl.uniform1f(at(name), value);
+        else gl.uniform3fv(at(name), value);
+      }
+    };
+    set(uniforms ?? {});
     const uTime = at("u_time");
     const density = Math.min(window.devicePixelRatio || 1, maxDensity);
     gl.uniform1f(at("u_density"), density);
 
     const started = performance.now();
     const draw = () => {
+      if (live) set(live());
       gl.uniform1f(uTime, ((performance.now() - started) / 1000) * speed);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -113,7 +120,7 @@ export default function ShaderCanvas({ fragment, uniforms, animate = true, speed
       gl.deleteShader(vs);
       gl.deleteShader(fs);
     };
-  }, [fragment, uniforms, animate, speed, maxDensity]);
+  }, [fragment, uniforms, live, animate, speed, maxDensity]);
 
   return <canvas ref={canvasRef} aria-hidden className={className} />;
 }

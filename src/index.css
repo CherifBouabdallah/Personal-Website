@@ -16,7 +16,7 @@
      accent is text on charcoal, clay is the fill behind light text. */
   --font-cabinet: "Cabinet Grotesk", sans-serif;
   --color-kiri-paper: #F4F1EA;
-  --color-kiri-muted: #A0A09A;
+  --color-kiri-muted: #ABA59C;
   --color-kiri-accent: #D86A40;
   --color-kiri-clay: #B44D28;
 }
@@ -32,6 +32,14 @@ body {
 #portfolio ::selection {
   background: var(--color-theme-bg);
   color: var(--color-theme-text);
+}
+
+/* The height of "one screen" for a demo page: the window, or the portfolio's preview box. */
+:root {
+  --screen: 100svh;
+}
+.preview-box {
+  --screen: min(85vh, calc(100dvh - 7.5rem));
 }
 
 .no-scrollbar {

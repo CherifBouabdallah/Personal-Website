@@ -3,10 +3,11 @@ import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } 
 import BackToPortfolioButton from "../../components/BackToPortfolioButton";
 import SplitLine from "../../components/SplitLine";
 import type { ProjectPageProps } from "../../data/projects";
-import { OLYMPUS_FONTS, useRouteFonts } from "../../hooks/useRouteFonts";
+import { useFontsReady } from "../../hooks/useFonts";
 import { EASE_ENTER, useMotionPrefs } from "../../lib/motion";
 import DitherField from "./DitherField";
 import { useFeaturedPin, useMarquee, useRuleDraw, useScrollFx } from "./scrollEffects";
+import "./olympus.css";
 
 // ---------------------------------------------------------------- tokens
 // Luxury matchday-programme palette:
@@ -14,8 +15,10 @@ import { useFeaturedPin, useMarquee, useRuleDraw, useScrollFx } from "./scrollEf
 //   pine   #14261E  deep green        gold  #A07C3E  antique gold (on light)
 //   champ  #D8BC80  champagne gold (on dark)
 //   muted  #6E6555  secondary text    hair  #DAD1BD  hairlines on light
-const DISPLAY = { fontFamily: "'Playfair Display', Georgia, serif" } as const;
-const MONO = { fontFamily: "'JetBrains Mono', monospace" } as const;
+const DISPLAY = { fontFamily: "'Playfair Display Variable', Georgia, serif" } as const;
+const MONO = { fontFamily: "'JetBrains Mono Variable', monospace" } as const;
+
+const FONTS = ['700 1em "Playfair Display Variable"', 'italic 400 1em "Playfair Display Variable"', '400 1em "Source Serif 4 Variable"', '400 1em "JetBrains Mono Variable"'];
 
 const INK = "#0D0C0A";
 const CHAMP = "#D8BC80";
@@ -93,10 +96,10 @@ function SectionIndex({ n, label }: { n: string; label: string }) {
   );
 }
 
-function Photo({ src, alt, aspect, className }: { src: string; alt: string; aspect: string; className: string }) {
+function Photo({ src, small, alt, aspect, className }: { src: string; small: string; alt: string; aspect: string; className: string }) {
   return (
     <div className={`relative overflow-hidden ${className}`} style={{ aspectRatio: aspect }}>
-      <img src={src} alt={alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+      <img src={src} srcSet={`${small} 640w, ${src} 1280w`} sizes="(min-width: 1024px) 50vw, 100vw" alt={alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     </div>
   );
 }
@@ -171,7 +174,7 @@ const FIXTURES = [
 
 // ---------------------------------------------------------------- page
 export default function Olympus({ isPreview = false }: ProjectPageProps) {
-  const fontsReady = useRouteFonts(OLYMPUS_FONTS);
+  const fontsReady = useFontsReady(FONTS);
   const { reduced } = useMotionPrefs();
 
   // Scroll effects read the window's scroll, and the portfolio preview scrolls
@@ -196,7 +199,7 @@ export default function Olympus({ isPreview = false }: ProjectPageProps) {
       ref={rootRef}
       data-morph={isPreview ? undefined : ""}
       className="relative w-full min-h-screen overflow-x-hidden bg-[#F4EFE4] text-[#0D0C0A] selection:bg-[#A07C3E] selection:text-[#F4EFE4]"
-      style={{ fontFamily: "'Source Serif 4', Georgia, serif" }}
+      style={{ fontFamily: "'Source Serif 4 Variable', Georgia, serif" }}
     >
       {!isPreview && <BackToPortfolioButton />}
       {/* global paper noise */}
@@ -453,6 +456,7 @@ export default function Olympus({ isPreview = false }: ProjectPageProps) {
               <div className="lg:col-span-6" data-feat-portrait>
                 <Photo
                   src="/images/soccer-team/no9.webp"
+                  small="/images/soccer-team/no9-600.webp"
                   alt="Luca Moretti, Olympus FC striker, mid-air overhead kick"
                   aspect="4 / 5"
                   className="border-2 border-[#D8BC80] bg-[#0F1E17]"
@@ -553,6 +557,7 @@ export default function Olympus({ isPreview = false }: ProjectPageProps) {
                 <div className="border-2 border-[#0D0C0A] group-hover:border-4 group-hover:-m-[2px] transition-all duration-100 overflow-hidden">
                   <Photo
                     src="/images/soccer-team/stadium.webp"
+                    small="/images/soccer-team/stadium-640.webp"
                     alt="Aerial view of Olympus Arena at dusk during a match"
                     aspect="16 / 10"
                     className="bg-[#EDE6D6]"
@@ -627,7 +632,7 @@ export default function Olympus({ isPreview = false }: ProjectPageProps) {
                 <input
                   id="olympus-email" type="email" placeholder="name@example.com"
                   className="flex-1 min-w-0 bg-transparent border-b-2 border-[#F4EFE4]/70 px-1 py-3 text-base placeholder:italic placeholder:text-[#F4EFE4]/40 focus:outline-none focus:border-b-4 focus:border-[#D8BC80] focus-visible:border-b-4"
-                  style={{ fontFamily: "'Source Serif 4', Georgia, serif" }}
+                  style={{ fontFamily: "'Source Serif 4 Variable', Georgia, serif" }}
                 />
                 <button type="submit"
                   className="bg-[#D8BC80] text-[#0D0C0A] px-8 min-h-[44px] text-[11px] tracking-[0.25em] uppercase font-medium border border-[#D8BC80] hover:bg-[#F4EFE4] hover:border-[#F4EFE4] transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#D8BC80] focus-visible:outline-offset-[3px] cursor-pointer"
@@ -642,14 +647,6 @@ export default function Olympus({ isPreview = false }: ProjectPageProps) {
           </div>
         </section>
       </main>
-
-      {/* Softens the bottom edge. One layer: backdrop blur over scrolling content is expensive. */}
-      {!isPreview && (
-        <div
-          aria-hidden
-          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-24 backdrop-blur-[6px] [mask-image:linear-gradient(to_top,black,transparent)]"
-        />
-      )}
 
       {/* ------------------------------------------------ footer */}
       <footer className="relative border-t border-[#0D0C0A] py-12 px-6 md:px-8 lg:px-12">

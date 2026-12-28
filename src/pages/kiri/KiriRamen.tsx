@@ -1,300 +1,186 @@
-import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
-import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from "framer-motion";
-import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
+import { useRef, type RefObject } from "react";
+import { motion, useTransform, type MotionValue } from "framer-motion";
 import BackToPortfolioButton from "../../components/BackToPortfolioButton";
 import type { ProjectPageProps } from "../../data/projects";
-import { KIRI_FONTS, useRouteFonts } from "../../hooks/useRouteFonts";
+import { useHostedFont } from "../../hooks/useFonts";
 import { EASE_ENTER, useMotionPrefs } from "../../lib/motion";
-import Menu from "./Menu";
+import { ScrollBox, useBoxScroll, useBoxScrollTo } from "../../lib/scrollBox";
+import Bowls from "./Bowls";
+import Hours from "./Hours";
+import Mist from "./Mist";
 import Reservation from "./Reservation";
-import Steam from "./Steam";
-import { INGREDIENTS, TESTIMONIALS } from "./data";
-import "./kiri.css";
+import { BOWLS, HOUSE_RULES, PHILOSOPHY } from "./data";
 
-// Kiri Ramen is a fake product demo: its nav and CTA links stay animated but
-// never leave the page. Only BackToPortfolioButton navigates for real.
-const dead = (e: SyntheticEvent) => e.preventDefault();
+// Fontshare only returns the first family of a request: one family per URL.
+const FONT = "https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700,800&display=swap";
 
-/** How far the hero has scrolled, whether the page scrolls in the window or in the portfolio's preview box. */
-function useHeroProgress(heroRef: RefObject<HTMLElement | null>, isPreview: boolean) {
-  const boxRef = useRef<HTMLElement | null>(null);
-  const [boxReady, setBoxReady] = useState(false);
-
-  useEffect(() => {
-    if (!isPreview) return;
-    let el = heroRef.current?.parentElement ?? null;
-    while (el && getComputedStyle(el).overflowY !== "auto") el = el.parentElement;
-    boxRef.current = el;
-    setBoxReady(el !== null);
-  }, [heroRef, isPreview]);
-
-  return useScroll({
-    target: heroRef,
-    container: boxReady ? boxRef : undefined,
-    offset: ["start start", "end start"],
-  }).scrollYProgress;
+interface Places {
+  bowls: RefObject<HTMLElement | null>;
+  counter: RefObject<HTMLElement | null>;
+  reserve: RefObject<HTMLElement | null>;
 }
 
-function Hero({ isPreview }: { isPreview: boolean }) {
+function Nav({ places }: { places: Places }) {
+  const scrollTo = useBoxScrollTo();
+  const link = "cursor-pointer py-2 transition-colors hover:text-kiri-accent";
+  return (
+    <header className="absolute inset-x-0 top-0 z-30 flex items-center justify-between px-6 py-5 md:px-12 md:py-7">
+      <span className="font-cabinet text-2xl font-extrabold tracking-tight">
+        Kiri <span lang="ja" className="text-xl font-normal text-kiri-accent">霧</span>
+      </span>
+      <nav aria-label="Kiri" className="flex gap-6 text-[15px] font-medium md:gap-10">
+        <button type="button" className={link} onClick={() => scrollTo(places.bowls.current)}>Bowls</button>
+        <button type="button" className={`${link} hidden sm:block`} onClick={() => scrollTo(places.counter.current)}>The counter</button>
+        <button type="button" className={link} onClick={() => scrollTo(places.reserve.current)}>Reserve</button>
+      </nav>
+    </header>
+  );
+}
+
+function Hero({ places }: { places: Places }) {
   const { reduced } = useMotionPrefs();
-  const heroRef = useRef<HTMLElement>(null);
-  const progress = useHeroProgress(heroRef, isPreview);
-  const imageY = useTransform(progress, [0, 1], [0, 60]);
-  const textY = useTransform(progress, [0, 1], [0, -25]);
+  const scrollTo = useBoxScrollTo();
+  const ref = useRef<HTMLElement>(null);
+  const progress = useBoxScroll(ref, ["start start", "end start"]);
+  const turn = useTransform(progress, [0, 1], [0, 80]);
+  const fall = useTransform(progress, [0, 1], ["0%", "22%"]);
+  const rise = (delay: number) => ({
+    initial: reduced ? (false as const) : { y: "105%" },
+    animate: { y: "0%" },
+    transition: { duration: 1.3, ease: EASE_ENTER, delay },
+  });
 
   return (
-    <section ref={heroRef} className="relative flex min-h-[100dvh] flex-col justify-center overflow-hidden px-6 pt-32 pb-16 md:px-16 lg:px-24">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(200,90,50,0.06)_0%,transparent_60%)]" />
+    <section ref={ref} className="relative flex h-(--screen) max-h-[1100px] min-h-[600px] items-end overflow-hidden">
+      {/* The bowl turns as the page scrolls. Entrance and scroll live on separate elements: both rotate. */}
+      <motion.div
+        style={reduced ? undefined : { rotate: turn, y: fall }}
+        className="absolute top-[3%] right-[-32%] aspect-square w-[128vw] sm:right-[-14%] sm:w-[88vw] lg:top-1/2 lg:right-[-5vw] lg:-mt-[31vw] lg:w-[62vw]"
+      >
+        <motion.img
+          src={BOWLS[0].photo}
+          srcSet={`${BOWLS[0].photo.replace(".webp", "-640.webp")} 640w, ${BOWLS[0].photo} 1120w`}
+          sizes="(min-width: 1024px) 62vw, 128vw"
+          alt="Kuro Shoyu ramen from above: fanned duck breast, a soft egg, spring onion, black broth"
+          width={1120}
+          height={1120}
+          fetchPriority="high"
+          initial={reduced ? false : { rotate: -50, scale: 1.18, opacity: 0 }}
+          animate={{ rotate: 0, scale: 1, opacity: 1 }}
+          transition={{ duration: 2.4, ease: EASE_ENTER }}
+          className="h-full w-full"
+        />
+      </motion.div>
+      <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-[#110F0D] via-[#110F0D]/25 to-transparent lg:bg-gradient-to-r lg:from-[#110F0D]/90 lg:via-[#110F0D]/20" />
 
-      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-12">
-        {/* Parallax on the outer element, entrance on the inner one: both move y. */}
-        <motion.div style={reduced ? undefined : { y: textY }} className="lg:col-span-7">
-          <motion.div
-            initial={reduced ? false : { opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 1.2, ease: EASE_ENTER }}
-          >
-            <p className="mb-6 flex items-center gap-2.5 font-mono text-[9px] tracking-[0.3em] text-kiri-accent uppercase">
-              <span aria-hidden className="h-1.5 w-1.5 animate-pulse rounded-full bg-kiri-accent" />
-              An intimate 8-seat ramen counter
-            </p>
-            <h1 className="mb-6 font-cabinet text-[clamp(2.4rem,7vw,5.5rem)] leading-[0.98] font-extrabold tracking-tighter">
-              Crafted in mist. <br />
-              <span className="text-kiri-accent italic">Served in silence.</span>
-            </h1>
-            <p className="mb-8 max-w-[50ch] font-mono text-[11px] leading-relaxed tracking-wide text-kiri-muted md:text-[13px]">
-              A sensory, contemplative culinary ritual. Broths simmered for 36 hours. Hand-folded rye noodles. Eaten in
-              focused silence.
-            </p>
-            <div className="flex flex-col gap-4 font-mono text-[10px] font-bold tracking-widest sm:flex-row">
-              <a
-                href="#reserve"
-                onClick={dead}
-                className="group inline-flex items-center justify-between gap-4 rounded-full bg-kiri-clay px-6 py-3.5 shadow-md transition duration-300 hover:brightness-110 active:scale-[0.98]"
-              >
-                REQUEST A SEAT
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/15 transition-transform group-hover:translate-x-1">
-                  <ArrowRight size={10} aria-hidden />
-                </span>
-              </a>
-              <a
-                href="#menu"
-                onClick={dead}
-                className="inline-flex items-center justify-center rounded-full border border-white/10 bg-white/5 px-6 py-3.5 transition-colors duration-300 hover:border-white/20 hover:bg-white/10"
-              >
-                EXPLORE MENU
-              </a>
-            </div>
-          </motion.div>
-        </motion.div>
+      <Mist />
 
-        <motion.div style={reduced ? undefined : { y: imageY }} className="lg:col-span-5">
-          <motion.figure
-            initial={reduced ? false : { opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 1.5, delay: 0.2, ease: EASE_ENTER }}
-            className="mx-auto aspect-square w-full max-w-[420px] rounded-[2.5rem] border border-white/10 bg-white/5 p-2.5 shadow-2xl lg:mr-0"
+      <div className="relative z-10 mx-auto w-full max-w-[1700px] px-6 pb-12 md:px-12 md:pb-16">
+        <h1 className="font-cabinet text-[clamp(3.1rem,10.2vw,12rem)] leading-[0.88] font-extrabold tracking-[-0.045em]">
+          {["Crafted in mist.", "Served in silence."].map((line, i) => (
+            <span key={line} className="-mb-[0.14em] block overflow-hidden pb-[0.14em]">
+              <motion.span {...rise(0.35 + i * 0.12)} className={`block ${i ? "text-kiri-accent" : ""}`}>
+                {line}
+              </motion.span>
+            </span>
+          ))}
+        </h1>
+        <motion.div
+          initial={reduced ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 1, delay: 1 }}
+          className="mt-8 flex flex-col gap-6 md:flex-row md:items-center md:gap-14"
+        >
+          <p className="max-w-md text-lg leading-relaxed">
+            An eight-seat ramen counter. Broth simmered for thirty-six hours, rye noodles folded by hand.
+          </p>
+          <button
+            type="button"
+            onClick={() => scrollTo(places.reserve.current)}
+            className="self-start bg-kiri-clay px-8 py-4 font-cabinet text-lg font-bold transition duration-200 hover:brightness-110 active:translate-y-px"
           >
-            <div className="group relative h-full w-full overflow-hidden rounded-[calc(2.5rem-0.625rem)]">
-              <img
-                src="/images/noodle-place/kiri_ramen_hero.webp"
-                alt="Steaming bowl of tonkotsu ramen on a wooden counter"
-                width={1024}
-                height={1024}
-                decoding="async"
-                fetchPriority={isPreview ? undefined : "high"}
-                className="h-full w-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-105"
-              />
-              <Steam />
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-              <figcaption className="absolute inset-x-6 bottom-6 flex items-end justify-between">
-                <div>
-                  <span className="font-mono text-[8px] tracking-[0.2em] text-kiri-accent uppercase">Signature</span>
-                  <p className="font-cabinet text-xl leading-tight font-bold">Mugiwara Tonkotsu</p>
-                </div>
-                <span className="rounded-full bg-kiri-clay px-3 py-1 font-mono text-[11px] font-bold shadow">$22</span>
-              </figcaption>
-            </div>
-          </motion.figure>
+            Reserve a seat
+          </button>
         </motion.div>
       </div>
     </section>
   );
 }
 
-const PHILOSOPHY =
-  "Our counter operates as a sanctuary. As steam rises, conversation fades. We cook in mist, and we serve in absolute silence so that each ingredient can be fully tasted without the noise of the digital world.";
-
 function ScrubbedWord({ children, progress, range }: { children: string; progress: MotionValue<number>; range: [number, number] }) {
+  // 0 and 1 are spelled out: the browser runs this itself, and invents missing ends.
   const opacity = useTransform(progress, [0, ...range, 1], [0.14, 0.14, 1, 1]);
   return <motion.span style={{ opacity }}>{children} </motion.span>;
 }
 
 /** The words come out of the mist one by one as the page scrolls. */
-function ScrubbedText({ text, still, className }: { text: string; still: boolean; className: string }) {
+function Philosophy() {
+  const { reduced } = useMotionPrefs();
   const ref = useRef<HTMLParagraphElement>(null);
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 88%", "end 48%"] });
-  if (still) return <p ref={ref} className={className}>{text}</p>;
+  const progress = useBoxScroll(ref, ["start 85%", "end 45%"]);
+  const words = PHILOSOPHY.split(" ");
 
-  const words = text.split(" ");
   return (
-    <p ref={ref} className={className}>
-      {words.map((word, i) => (
-        <ScrubbedWord key={i} progress={scrollYProgress} range={[(i + 1) / (words.length + 7), (i + 6) / (words.length + 7)]}>
-          {word}
-        </ScrubbedWord>
-      ))}
-    </p>
-  );
-}
-
-function Philosophy({ isPreview }: { isPreview: boolean }) {
-  const { reduced } = useMotionPrefs();
-  return (
-    <section className="relative overflow-hidden border-t border-white/5 bg-[#0d0d0d] px-6 py-32 md:px-16 md:py-48 lg:px-24">
-      <img
-        src="/images/noodle-place/kiri_ramen_interior.webp"
-        alt=""
-        width={1024}
-        height={1024}
-        loading="lazy"
-        decoding="async"
-        className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-15 grayscale"
-      />
-      <div className="relative mx-auto w-full max-w-[1440px]">
-        <h2 className="font-mono text-[9px] tracking-[0.3em] text-kiri-accent uppercase">The sound of steam</h2>
-        <ScrubbedText
-          text={PHILOSOPHY}
-          still={isPreview || reduced}
-          className="mt-12 max-w-5xl font-cabinet text-3xl leading-[1.15] tracking-tight md:text-5xl lg:text-6xl"
-        />
-        <div className="mt-24 flex flex-wrap items-center gap-6 font-mono">
-          <span className="text-[10px] tracking-wider text-kiri-muted">CO-FOUNDER KENSHIN & HEIRLOOM GRAINS</span>
-          <span aria-hidden className="h-6 w-px bg-white/10" />
-          <span className="flex items-center gap-2 rounded-full border border-white/10 bg-white/5 p-1 pr-4 text-[9px] tracking-wider uppercase">
-            <span lang="ja" aria-hidden className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10 text-xs font-bold text-kiri-accent">
-              謙
-            </span>
-            Kenshin Sato
-          </span>
-        </div>
+    <section className="bg-[#0B0A09] px-6 py-32 md:px-12 md:py-48">
+      <div className="mx-auto max-w-[1700px]">
+        <p ref={ref} className="max-w-[22ch] font-cabinet text-[clamp(2.1rem,5.6vw,6.2rem)] leading-[1.04] font-bold tracking-[-0.03em] md:max-w-[25ch]">
+          {reduced
+            ? PHILOSOPHY
+            : words.map((word, i) => (
+                <ScrubbedWord key={i} progress={progress} range={[(i + 1) / (words.length + 7), (i + 6) / (words.length + 7)]}>
+                  {word}
+                </ScrubbedWord>
+              ))}
+        </p>
+        <ol className="mt-28 grid gap-10 border-t border-kiri-paper/15 pt-8 md:grid-cols-3">
+          {HOUSE_RULES.map(({ title, text }) => (
+            <li key={title}>
+              <h3 className="font-cabinet text-2xl font-bold">{title}</h3>
+              <p className="mt-2 max-w-[34ch] leading-relaxed text-kiri-muted">{text}</p>
+            </li>
+          ))}
+        </ol>
       </div>
     </section>
   );
 }
-
-/** Endless strip of ingredients: two identical halves, shifted by exactly one half. */
-function Marquee() {
-  return (
-    <div aria-hidden className="overflow-hidden border-y border-white/5 bg-black/25 py-4 select-none">
-      <div className="kiri-marquee flex w-max">
-        {[0, 1].map((half) => (
-          <div key={half} className="flex min-w-[100vw] shrink-0 justify-around">
-            {INGREDIENTS.map((item) => (
-              <span key={item} className="flex items-center gap-3 px-8 font-mono text-[10px] tracking-[0.25em] whitespace-nowrap text-kiri-paper/60 uppercase">
-                <span className="h-1.5 w-1.5 rounded-full bg-kiri-accent" />
-                {item}
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const ARROW =
-  "flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-white/10 text-kiri-paper/60 transition-colors hover:bg-white/5 hover:text-kiri-paper";
-
-function Testimonials() {
-  const { reduced } = useMotionPrefs();
-  const [index, setIndex] = useState(0);
-  const { quote, author, title } = TESTIMONIALS[index];
-  const move = (step: number) => setIndex((i) => (i + step + TESTIMONIALS.length) % TESTIMONIALS.length);
-
-  return (
-    <section className="border-t border-white/5 px-6 py-24 text-center md:px-16 lg:px-24">
-      <div className="mx-auto max-w-[800px]">
-        <h2 className="mb-8 font-mono text-[8px] tracking-[0.3em] text-kiri-accent uppercase">Guest impressions</h2>
-
-        <div aria-live="polite" className="flex min-h-[220px] items-center justify-center sm:min-h-[180px]">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.figure
-              key={author}
-              initial={reduced ? false : { opacity: 0, y: 15 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduced ? undefined : { opacity: 0, y: -15 }}
-              transition={{ duration: 0.3, ease: "easeInOut" }}
-            >
-              <blockquote className="font-cabinet text-xl leading-relaxed italic md:text-2xl">“{quote}”</blockquote>
-              <figcaption className="mt-10 font-mono text-[9px] tracking-widest text-kiri-muted uppercase">
-                <span className="font-bold text-kiri-paper">{author}</span> — {title}
-              </figcaption>
-            </motion.figure>
-          </AnimatePresence>
-        </div>
-
-        <div className="mt-12 flex items-center justify-center gap-4">
-          <button type="button" aria-label="Previous" onClick={() => move(-1)} className={ARROW}>
-            <ChevronLeft size={16} aria-hidden />
-          </button>
-          <span className="font-mono text-[9px] tracking-widest text-kiri-muted">
-            0{index + 1} / 0{TESTIMONIALS.length}
-          </span>
-          <button type="button" aria-label="Next" onClick={() => move(1)} className={ARROW}>
-            <ChevronRight size={16} aria-hidden />
-          </button>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-const NAV_LINK = "text-kiri-paper/70 transition-colors hover:text-kiri-paper";
 
 export default function KiriRamen({ isPreview = false }: ProjectPageProps) {
-  useRouteFonts(KIRI_FONTS);
+  useHostedFont(FONT);
+  const pageRef = useRef<HTMLElement>(null);
+  const bowls = useRef<HTMLDivElement>(null);
+  const counter = useRef<HTMLDivElement>(null);
+  const reserve = useRef<HTMLElement>(null);
+  const places: Places = { bowls, counter, reserve };
 
   return (
-    <main data-morph={isPreview ? undefined : ""} className="relative min-h-[100dvh] w-full overflow-x-clip bg-[#121212] text-kiri-paper selection:bg-kiri-clay selection:text-kiri-paper">
-      {/* Film grain, on its own layer so the noise filter is drawn once and not on every paint. */}
-      <div aria-hidden className={`kiri-grain ${isPreview ? "absolute" : "fixed"} pointer-events-none inset-0 z-50`} />
-
+    <main
+      ref={pageRef}
+      data-morph={isPreview ? undefined : ""}
+      className="relative min-h-screen w-full overflow-x-clip bg-[#110F0D] font-cabinet font-medium text-kiri-paper selection:bg-kiri-clay selection:text-kiri-paper"
+    >
       {!isPreview && <BackToPortfolioButton />}
+      <ScrollBox isPreview={isPreview} pageRef={pageRef}>
+        <Nav places={places} />
+        <Hero places={places} />
+        <div ref={bowls}><Bowls /></div>
+        <div ref={counter}><Hours /></div>
+        <Philosophy />
 
-      <nav
-        aria-label="Kiri"
-        className="absolute top-6 left-1/2 z-40 flex w-[90%] max-w-[600px] -translate-x-1/2 items-center justify-between rounded-full border border-white/5 bg-white/2 px-6 py-3 backdrop-blur-md"
-      >
-        <span className="font-cabinet text-[12px] font-extrabold tracking-[0.25em] whitespace-nowrap uppercase">
-          <span lang="ja">霧</span> <span className="text-kiri-accent">KIRI</span>
-        </span>
-        <div className="flex gap-4 font-mono text-[8px] tracking-[0.18em] whitespace-nowrap uppercase sm:gap-6">
-          <a href="#menu" onClick={dead} className={NAV_LINK}>The menu</a>
-          <a href="#ritual" onClick={dead} className={NAV_LINK}>The ritual</a>
-          <a href="#reserve" onClick={dead} className="hidden font-bold text-kiri-accent transition-colors hover:text-kiri-paper sm:inline">
-            Request seat
-          </a>
-        </div>
-      </nav>
-
-      <Hero isPreview={isPreview} />
-      <Menu />
-      <Philosophy isPreview={isPreview} />
-      <Marquee />
-      <Testimonials />
-      <Reservation />
-
-      <footer className="border-t border-white/5 bg-[#0a0a0a] py-12">
-        <div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-6 px-6 font-mono text-[9px] tracking-[0.2em] text-kiri-muted uppercase md:flex-row md:pl-24">
-          <span>© {new Date().getFullYear()} KIRI RAMEN. Kyoto & Overseas.</span>
-          <div className="flex gap-6">
-            {["Menu", "Ritual", "Reservations"].map((item) => (
-              <a key={item} href="#" onClick={dead} className="hover:text-kiri-paper">{item}</a>
-            ))}
+        <section ref={reserve} className="px-6 py-24 md:px-12 md:py-36">
+          <div className="mx-auto max-w-[1100px]">
+            <h2 className="mb-14 font-cabinet text-[clamp(2.8rem,7vw,7rem)] leading-[0.9] font-extrabold tracking-[-0.04em]">Take a seat</h2>
+            <Reservation />
           </div>
-        </div>
-      </footer>
+        </section>
+
+        <footer className="overflow-hidden border-t border-kiri-paper/15 px-6 py-10 md:px-12">
+          <div className="mx-auto flex max-w-[1700px] flex-col gap-3 pr-16 text-[15px] text-kiri-muted sm:flex-row sm:justify-between">
+            <span>© {new Date().getFullYear()} Kiri Ramen</span>
+            <span>A design study by Cherif Bouabdallah</span>
+          </div>
+        </footer>
+      </ScrollBox>
     </main>
   );
 }

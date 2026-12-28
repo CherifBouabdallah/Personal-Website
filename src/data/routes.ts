@@ -45,13 +45,13 @@ export const ROUTES: RouteMeta[] = [
   {
     path: "/vortex",
     title: `Vortex · ${SITE_NAME}`,
-    description: "An interactive digital gallery and OS mockup built to show high-performance frontend micro-interactions.",
+    description: "A small operating system that lives in a web page: draggable windows, a spring lab, music composed live and a whirlpool of 40,000 particles.",
     image: "/images/vortex/preview.webp",
   },
   {
     path: "/noodle-place",
     title: `Kiri Ramen · ${SITE_NAME}`,
-    description: "A sensory digital showcase for a premium ramen counter: wabi-sabi aesthetics on a warm terracotta and charcoal canvas.",
+    description: "An eight-seat ramen counter, crafted in mist: wipe the steam off the glass, watch 36 hours of broth go by, pick your seat.",
     image: "/images/noodle-place/preview.webp",
   },
   { path: "/secret101", title: SITE_NAME, description: HOME_DESCRIPTION, image: HOME_IMAGE, noindex: true },

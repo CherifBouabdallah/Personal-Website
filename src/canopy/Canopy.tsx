@@ -31,6 +31,7 @@ export default function Canopy() {
     const renderer = createRenderer(canvas);
     if (!renderer) return () => canvas.remove();
 
+    const root = document.getElementById("root")!;
     let raf = 0;
     let last = 0;
     let time = 0;
@@ -60,7 +61,8 @@ export default function Canopy() {
       raf = requestAnimationFrame(tick);
       const elapsed = now - last;
       last = now;
-      if (elapsed <= 0) return;
+      // A project preview covers the page (and makes it inert): leave it the graphics card.
+      if (elapsed <= 0 || root.inert) return;
       const dt = Math.min(elapsed / 1000, 0.05);
 
       time += dt;

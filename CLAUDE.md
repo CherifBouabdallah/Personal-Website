@@ -31,9 +31,9 @@ Cherif Bouabdallah's personal website: a premium, editorial-styled showcase and 
   - `src/data/` — `routes.ts` (every URL + its title/description/social image), `sections.ts` (Home/Portfolio/Contact), `projects.ts` (portfolio entries + their lazy pages), `translations.ts` (en/fr copy; TypeScript fails if one language misses a key)
   - `src/lib/` — `language.tsx` (`useLanguage()` → `{ lang, setLang, t }`), `scroll.ts` (the only file that touches Lenis), `motion.ts` (easings, springs, `useMotionPrefs()`), `lazyPage.ts` (`React.lazy` + `preload()`)
   - `src/canopy/` — the light over the main page and the 404: `sun.ts` (where the sun is over Lausanne → color, strength), `branches.ts` (the tree), `renderer.ts` (two WebGL2 passes), `Canopy.tsx` (wind, cursor, frame-rate fallback). `?light=18.5` in the address shows the site at 18:30.
-  - `src/hooks/` — `usePageMeta.ts`, `useRouteFonts.ts` (per-page webfonts; returns true once usable)
+  - `src/hooks/` — `usePageMeta.ts`, `useNavbarVisible.ts`, `useMediaQuery.ts`, `useFonts.ts` (true once a page's fonts are usable)
   - `src/components/` — shared UI. Text reveals: `SplitLine` (words drop in), `CharRise` (characters rise), `WordReveal` (paragraphs)
-  - `src/pages/` — `MainPage.tsx` composes `Home`, `Portfolio`, `Contact`. Demo projects have a folder each: `vortex/`, `olympus/` (route `/soccer-team`), `kiri/` (route `/noodle-place`). `CampusDrop.tsx` frames the live site.
+  - `src/pages/` — `MainPage.tsx` composes `Home`, `Portfolio`, `Contact`. Demo projects have a folder each: `vortex/` (a small working OS: `Desktop.tsx` = window manager, `Field.tsx` = particles, `music.ts` = synth, `apps/`), `olympus/` (route `/soccer-team`), `kiri/` (route `/noodle-place`). `CampusDrop.tsx` frames the live site.
   - `public/m/` — client mockups, written and pushed by a script on the home server. **Never edit or delete by hand**; `robots.txt` must keep `Disallow: /m/`.
 - **Architecture notes worth knowing before editing:**
   - **Layers under the canopy:** it's a fixed transparent canvas at `z-10`. Section backgrounds and big headlines stay below it (that's how leaves fall on them); anything people read or click goes in a `relative z-20` block. A new cream section needs its bounds passed to the shader like `#portfolio`'s.
@@ -44,7 +44,9 @@ Cherif Bouabdallah's personal website: a premium, editorial-styled showcase and 
   - **Project pages render twice:** full page at their route, and in the portfolio modal with `isPreview`, where they scroll inside a box. `fixed` elements and window-scroll effects need the `isPreview` branch.
   - **Card → modal morph** is a shared `layoutId`. The thumbnail must be mounted before the modal opens, or the modal ends up invisible (see the comment there).
   - **Preloader** only waits for the display font, 1.5 s at most. Don't add images to it.
-  - **Fontshare** returns only the first family of a request: one family per URL.
+  - **Fonts:** a demo page's fonts are `@fontsource-variable/*` imports in its own CSS, so they load with the page. Kiri's Cabinet Grotesk comes from Fontshare (`useHostedFont`), which returns only the first family of a request: one family per URL.
+  - **Demo pages:** wrap content in `ScrollBox` and use `useBoxScroll` / `useBoxScrollTo` (`lib/scrollBox.tsx`), so scroll effects work in the window and in the preview. "One screen" is `h-(--screen)`, not `100vh`.
+  - **WebGL** is always opened with `openOnGpu` (`lib/webgl.ts`): without a real graphics card every canvas is skipped, and each page must look finished without it.
   - `DISABLE_HMR=true` disables HMR and file watching (used by agents to prevent flicker); don't remove.
 
 ## 4. Deployment & Infrastructure Notes

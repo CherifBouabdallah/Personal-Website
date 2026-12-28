@@ -1,4 +1,5 @@
 import { COLUMNS, ROWS } from "./air";
+import { openOnGpu } from "../lib/webgl";
 import { FLOATS_PER_MARK, growBranches } from "./branches";
 import type { Light } from "./sun";
 
@@ -178,7 +179,7 @@ export interface CanopyRenderer {
  * page is complete without the canopy.
  */
 export function createRenderer(canvas: HTMLCanvasElement): CanopyRenderer | null {
-  const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power", failIfMajorPerformanceCaveat: true });
+  const gl = openOnGpu(canvas, "webgl2", { alpha: true, premultipliedAlpha: true });
   if (!gl) return null;
 
   const leaves = link(gl, LEAF_VERTEX, LEAF_FRAGMENT);

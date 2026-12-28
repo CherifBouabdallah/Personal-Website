@@ -20,7 +20,7 @@ export default function BackToPortfolioButton() {
           e.preventDefault();
           morphTo("/portfolio", { state: { from: pathname } });
         }}
-        className="fixed bottom-6 left-6 z-[200] flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white shadow-md transition duration-300 hover:scale-110 hover:border-white/50 hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+        className="fixed right-6 bottom-6 z-[200] flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white shadow-md transition duration-300 hover:scale-110 hover:border-white/50 hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
       >
         <Minimize2 size={14} aria-hidden />
       </a>

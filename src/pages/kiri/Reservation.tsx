@@ -1,138 +1,207 @@
-import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { useId, useMemo, useState, type FormEvent } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight, CheckCircle, Clock, Users } from "lucide-react";
-import DoubleBezelCard from "./DoubleBezelCard";
-import { SEATINGS } from "./data";
+import { EASE_ENTER, useMotionPrefs } from "../../lib/motion";
+import { MAX_SEATS, SEAT_COUNT, SEATINGS } from "./data";
 
-const FIELD =
-  "w-full rounded-xl border border-white/10 bg-[#121212] px-4 py-3 text-sm text-kiri-paper transition-colors placeholder:text-kiri-muted focus:border-kiri-accent focus:outline-none [color-scheme:dark]";
+const DAYS = 7;
 
-function Field({ label, children }: { label: string; children: (id: string) => ReactNode }) {
-  const id = useId();
+/** The coming week, from tomorrow. */
+function nextDays() {
+  return Array.from({ length: DAYS }, (_, i) => {
+    const date = new Date();
+    date.setDate(date.getDate() + i + 1);
+    return {
+      key: date.toDateString(),
+      weekday: date.toLocaleDateString("en-US", { weekday: "short" }),
+      day: date.getDate(),
+      long: date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" }),
+    };
+  });
+}
+
+/** Which seats are gone: made up, but always the same for the same evening. */
+function takenSeats(day: string, time: string) {
+  let hash = 7;
+  for (const char of day + time) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const taken = new Set<number>();
+  for (let seat = 0; seat < SEAT_COUNT; seat++) {
+    hash = (hash * 1103515245 + 12345) >>> 0;
+    if ((hash >>> 16) % 100 < 45) taken.add(seat);
+  }
+  if (taken.size > SEAT_COUNT - MAX_SEATS) taken.delete([...taken][0]);
+  return taken;
+}
+
+const CHOICE = "cursor-pointer border px-4 py-3 transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kiri-accent";
+const chosen = (on: boolean) => (on ? "border-kiri-paper bg-kiri-paper text-[#110F0D]" : "border-kiri-paper/20 hover:border-kiri-paper/60");
+
+/** The counter from above: a slab of wood, eight stools. */
+function Counter({ taken, picked, onToggle }: { taken: Set<number>; picked: number[]; onToggle: (seat: number) => void }) {
   return (
-    <div>
-      <label htmlFor={id} className="mb-2 block font-mono text-[8px] tracking-widest text-kiri-muted uppercase">
-        {label}
-      </label>
-      {children(id)}
+    <div role="group" aria-label="Seats at the counter">
+      <div aria-hidden className="flex h-16 items-center justify-around border border-[#5b3d28] bg-[repeating-linear-gradient(92deg,#3b2618_0_38px,#352115_38px_41px,#402a1b_41px_90px)] sm:h-20">
+        {Array.from({ length: SEAT_COUNT }, (_, seat) => (
+          <motion.span
+            key={seat}
+            initial={false}
+            animate={{ scale: taken.has(seat) || picked.includes(seat) ? 1 : 0, opacity: taken.has(seat) ? 0.45 : 1 }}
+            transition={{ type: "spring", stiffness: 320, damping: 20 }}
+            className="h-7 w-7 rounded-full border-[3px] border-[#14110f] bg-[#c98b4a] sm:h-11 sm:w-11 sm:border-[5px]"
+          />
+        ))}
+      </div>
+      <div className="mt-3 flex justify-around">
+        {Array.from({ length: SEAT_COUNT }, (_, seat) => {
+          const gone = taken.has(seat);
+          const mine = picked.includes(seat);
+          return (
+            <button
+              key={seat}
+              type="button"
+              disabled={gone}
+              aria-pressed={mine}
+              aria-label={`Seat ${seat + 1}${gone ? ", taken" : ""}`}
+              onClick={() => onToggle(seat)}
+              className={`h-9 w-9 rounded-full border-2 text-sm font-bold transition duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-kiri-accent sm:h-14 sm:w-14 sm:text-base ${
+                gone
+                  ? "border-transparent bg-kiri-paper/10 text-transparent"
+                  : mine
+                    ? "cursor-pointer border-kiri-clay bg-kiri-clay"
+                    : "cursor-pointer border-kiri-paper/45 hover:-translate-y-1 hover:border-kiri-paper"
+              }`}
+            >
+              {seat + 1}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-function Fact({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
-  return (
-    <li className="flex items-center gap-3">
-      <span className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/5 text-kiri-accent">
-        {icon}
-      </span>
-      <div>
-        <h3 className="font-cabinet text-[11px] font-bold">{title}</h3>
-        <p className="font-mono text-[9px] text-kiri-muted">{children}</p>
-      </div>
-    </li>
-  );
-}
-
-/** Today in the visitor's own time zone, as a date input wants it. */
-const today = () => new Date().toLocaleDateString("sv-SE");
-
-const EMPTY = { name: "", guests: "2", date: "", time: "19:00" };
-
-/** A demo: the form behaves like a real one, but nothing is sent anywhere. */
+/** A demo: it behaves like a real booking, but nothing is sent anywhere. */
 export default function Reservation() {
-  const [form, setForm] = useState(EMPTY);
-  const [requested, setRequested] = useState(false);
-  const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) =>
-    setForm((current) => ({ ...current, [key]: e.target.value }));
+  const { reduced } = useMotionPrefs();
+  const nameId = useId();
+  const days = useMemo(nextDays, []);
+  const [day, setDay] = useState(days[1]);
+  const [time, setTime] = useState("19:00");
+  const [picked, setPicked] = useState<number[]>([]);
+  const [name, setName] = useState("");
+  const [booked, setBooked] = useState(false);
+  const taken = useMemo(() => takenSeats(day.key, time), [day, time]);
+  const seats = [...picked].sort((a, b) => a - b).map((seat) => seat + 1).join(" & ");
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault(); // the browser already checked the required fields
-    setRequested(true);
+  const toggle = (seat: number) =>
+    setPicked((current) => (current.includes(seat) ? current.filter((s) => s !== seat) : [...current, seat].slice(-MAX_SEATS)));
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (picked.length) setBooked(true);
   };
 
+  if (booked) {
+    return (
+      <motion.div
+        role="status"
+        initial={reduced ? false : { opacity: 0, y: 30, rotate: -1.5 }}
+        animate={{ opacity: 1, y: 0, rotate: 0 }}
+        transition={{ duration: 0.8, ease: EASE_ENTER }}
+        className="mx-auto max-w-lg bg-kiri-paper p-8 text-[#110F0D] sm:p-10"
+      >
+        <p className="font-cabinet text-4xl font-extrabold tracking-tight">See you at the counter, {name}.</p>
+        <dl className="mt-8 border-t border-[#110F0D]/20 text-[15px]">
+          {[["Evening", day.long], ["Seating", time], [picked.length > 1 ? "Seats" : "Seat", seats]].map(([label, value]) => (
+            <div key={label} className="flex justify-between border-b border-[#110F0D]/20 py-3">
+              <dt className="opacity-70">{label}</dt>
+              <dd className="font-bold">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-6 text-sm opacity-75">Kiri is a design study: nothing was sent, and sadly there is no soup.</p>
+        <button
+          type="button"
+          onClick={() => {
+            setBooked(false);
+            setPicked([]);
+          }}
+          className="mt-6 cursor-pointer border-b-2 border-[#110F0D] pb-0.5 text-sm font-bold"
+        >
+          Book another evening
+        </button>
+      </motion.div>
+    );
+  }
+
   return (
-    <section className="relative border-t border-white/5 bg-[#0d0d0d] px-6 py-24 md:px-16 md:py-36 lg:px-24">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom,rgba(200,90,50,0.05)_0%,transparent_50%)]" />
-
-      <div className="relative mx-auto grid w-full max-w-[1440px] grid-cols-1 items-center gap-12 lg:grid-cols-2">
-        <div>
-          <h2 className="mb-4 font-cabinet text-4xl font-extrabold tracking-tight md:text-5xl">Request a Seat</h2>
-          <p className="mb-6 max-w-[44ch] font-mono text-[10px] leading-relaxed tracking-wide text-kiri-muted md:text-[11px]">
-            Due to our limited 8-seat counter capacity, we operate strictly on reservation request blocks. Enter your
-            details below; our hosts will confirm seat availability via SMS.
-          </p>
-          <ul className="space-y-4">
-            <Fact icon={<Users size={12} aria-hidden />} title="Counter Seats">
-              Seating blocks are strictly capped at 2 people max.
-            </Fact>
-            <Fact icon={<Clock size={12} aria-hidden />} title="Dining Window">
-              45 minutes per dining seating block.
-            </Fact>
-          </ul>
-        </div>
-
-        <DoubleBezelCard>
-          {requested ? (
-            <motion.div role="status" initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="py-12 text-center">
-              <CheckCircle size={44} aria-hidden className="mx-auto mb-6 text-kiri-accent" />
-              <h3 className="mb-2 font-cabinet text-2xl font-bold">Request Received</h3>
-              <p className="mx-auto max-w-[32ch] font-mono text-[10px] leading-relaxed text-kiri-muted">
-                Thank you, {form.name}. If a seat opens for {form.guests} {form.guests === "1" ? "guest" : "guests"} on{" "}
-                {form.date} at {form.time}, we will send a confirmation text message.
-              </p>
+    <form onSubmit={submit} className="space-y-10">
+      <div className="grid gap-8 lg:grid-cols-[1fr_auto] lg:gap-12">
+        <fieldset>
+          <legend className="mb-3 text-[15px] text-kiri-muted">Evening</legend>
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-7">
+            {days.map((option) => (
               <button
+                key={option.key}
                 type="button"
-                onClick={() => setRequested(false)}
-                className="mt-8 cursor-pointer font-mono text-[9px] tracking-widest text-kiri-accent uppercase hover:underline"
+                aria-pressed={option === day}
+                onClick={() => {
+                  setDay(option);
+                  setPicked([]);
+                }}
+                className={`${CHOICE} ${chosen(option === day)}`}
               >
-                Submit another request
+                <span className="block text-xs opacity-75">{option.weekday} </span>
+                <span className="font-cabinet text-2xl font-bold">{option.day}</span>
               </button>
-            </motion.div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-6">
-              <Field label="Guest name">
-                {(id) => <input id={id} type="text" required autoComplete="name" placeholder="e.g. Kenji Sato" value={form.name} onChange={set("name")} className={FIELD} />}
-              </Field>
-              <div className="grid grid-cols-2 gap-4">
-                <Field label="Party size">
-                  {(id) => (
-                    <select id={id} value={form.guests} onChange={set("guests")} className={FIELD}>
-                      <option value="1">1 Seat</option>
-                      <option value="2">2 Seats (Max)</option>
-                    </select>
-                  )}
-                </Field>
-                <Field label="Seating date">
-                  {(id) => <input id={id} type="date" required min={today()} value={form.date} onChange={set("date")} className={FIELD} />}
-                </Field>
-              </div>
-              <Field label="Preferred seating block">
-                {(id) => (
-                  <select id={id} value={form.time} onChange={set("time")} className={FIELD}>
-                    {SEATINGS.map((time) => (
-                      <option key={time} value={time}>{time} Seating Block</option>
-                    ))}
-                  </select>
-                )}
-              </Field>
-
+            ))}
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend className="mb-3 text-[15px] text-kiri-muted">Seating</legend>
+          <div className="grid grid-cols-4 gap-2 lg:h-[calc(100%-2.2rem)]">
+            {SEATINGS.map((option) => (
               <button
-                type="submit"
-                className="group flex w-full cursor-pointer items-center justify-between gap-4 rounded-full bg-kiri-clay px-6 py-3.5 font-mono text-[10px] font-bold tracking-widest shadow-md transition duration-300 hover:brightness-110 active:scale-[0.98]"
+                key={option}
+                type="button"
+                aria-pressed={option === time}
+                onClick={() => {
+                  setTime(option);
+                  setPicked([]);
+                }}
+                className={`${CHOICE} font-cabinet text-lg font-bold ${chosen(option === time)}`}
               >
-                REQUEST COUNTER SEAT
-                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/15 transition-transform group-hover:translate-x-1">
-                  <ArrowRight size={10} aria-hidden />
-                </span>
+                {option}
               </button>
-              <p className="flex items-center justify-center gap-1.5 pt-2 font-mono text-[7px] tracking-wider text-kiri-muted uppercase">
-                <CheckCircle size={10} aria-hidden className="text-kiri-accent" />
-                No booking fee · SMS status verification
-              </p>
-            </form>
-          )}
-        </DoubleBezelCard>
+            ))}
+          </div>
+        </fieldset>
       </div>
-    </section>
+
+      <Counter taken={taken} picked={picked} onToggle={toggle} />
+
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end">
+        <div className="flex-1">
+          <label htmlFor={nameId} className="mb-2 block text-[15px] text-kiri-muted">
+            Your name
+          </label>
+          <input
+            id={nameId}
+            type="text"
+            required
+            autoComplete="given-name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full border-b-2 border-kiri-paper/30 bg-transparent py-2 font-cabinet text-2xl font-bold transition-colors focus:border-kiri-accent focus:outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          disabled={!picked.length}
+          className="cursor-pointer bg-kiri-clay px-8 py-4 font-cabinet text-lg font-bold transition duration-200 hover:brightness-110 active:translate-y-px disabled:cursor-not-allowed disabled:bg-kiri-paper/10 disabled:text-kiri-paper/60"
+        >
+          {picked.length ? `Hold seat ${seats}` : "Pick a seat"}
+        </button>
+      </div>
+    </form>
   );
 }

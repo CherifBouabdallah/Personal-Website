@@ -1,52 +1,38 @@
 /* Vortex only: loaded with the page, not with the site. */
-.vortex-font-bricolage {
-  font-family: 'Bricolage Grotesque', sans-serif;
+@import "@fontsource-variable/bricolage-grotesque/wght.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource-variable/geist-mono/wght.css";
+
+.vortex {
+  --display: "Bricolage Grotesque Variable", sans-serif;
+  --mono: "Geist Mono Variable", ui-monospace, monospace;
+  --ink: #141212;
+  --panel: #1d1a19;
+  --paper: #fdfbf7;
+  --accent: #f97316;
+  font-family: "Plus Jakarta Sans Variable", sans-serif;
+  background: var(--ink);
+  color: var(--paper);
 }
-.vortex-font-sans {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+
+.vortex input[type="range"] {
+  height: 1.25rem;
+  width: 100%;
+  cursor: pointer;
+  appearance: none;
+  background: linear-gradient(var(--paper), var(--paper)) center / 100% 1px no-repeat;
+  opacity: 0.9;
 }
-.vortex-font-mono {
-  font-family: 'Geist Mono', monospace;
+.vortex input[type="range"]::-webkit-slider-thumb {
+  height: 1rem;
+  width: 0.5rem;
+  appearance: none;
+  background: var(--accent);
 }
-@keyframes gear-spin {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
+.vortex input[type="range"]::-moz-range-thumb {
+  height: 1rem;
+  width: 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
 }
-.group:hover .gear-spin-hover {
-  animation: gear-spin 2s linear infinite;
-}
-@keyframes shimmer-slide {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-.shimmer-text {
-  background: linear-gradient(90deg, rgba(253,251,247,0.55) 0%, #FDFBF7 50%, rgba(253,251,247,0.55) 100%);
-  background-size: 200% auto;
-  color: transparent;
-  -webkit-background-clip: text;
-  background-clip: text;
-  animation: shimmer-slide 3s linear infinite;
-}
-.gooey {
-  filter: url(#gooey-filter-effect);
-}
-@keyframes bell-shake {
-  0%, 100% { transform: rotate(0deg); }
-  15% { transform: rotate(14deg); }
-  30% { transform: rotate(-14deg); }
-  45% { transform: rotate(9deg); }
-  60% { transform: rotate(-9deg); }
-  75% { transform: rotate(4deg); }
-  90% { transform: rotate(-4deg); }
-}
-.group:hover .bell-animate {
-  animation: bell-shake 0.8s ease-in-out;
-}
-@keyframes wave-ripple {
-  0% { opacity: 0; transform: scale(0.85); }
-  50% { opacity: 1; }
-  100% { opacity: 0; transform: scale(1.15); }
-}
-.wave-animate-1 { animation: wave-ripple 1.5s infinite 0s; }
-.wave-animate-2 { animation: wave-ripple 1.5s infinite 0.3s; }
-.wave-animate-3 { animation: wave-ripple 1.5s infinite 0.6s; }
