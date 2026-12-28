@@ -3,29 +3,38 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cherif Bouabdallah</title>
-    <meta name="description" content="Personal portfolio and interactive engineering sandbox of Cherif Bouabdallah, a Computer Science student at EPFL specializing in creative front-ends, distributed systems, and graphic design." />
-    <!-- Instant browser chrome color to eliminate white flash on load -->
+    <!-- Title, description, canonical and social tags: filled per route by
+         vite.config.ts from src/data/routes.ts -->
+    <!--route-head-->
+    <!-- Paint the brand green before any CSS arrives: no white flash -->
     <meta name="theme-color" content="#223D27" />
-    <!-- OG meta for social sharing -->
-    <link rel="canonical" href="https://cherifbouabdallah.dev/" />
-    <meta property="og:title" content="Cherif Bouabdallah" />
-    <meta property="og:description" content="Personal portfolio and interactive engineering sandbox of Cherif Bouabdallah, a Computer Science student at EPFL specializing in creative front-ends, distributed systems, and graphic design." />
-    <meta property="og:image" content="https://cherifbouabdallah.dev/images/shared/OG2.webp" />
-    <meta property="og:url" content="https://cherifbouabdallah.dev/" />
-    <meta property="og:type" content="website" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Cherif Bouabdallah" />
-    <meta name="twitter:image" content="https://cherifbouabdallah.dev/images/shared/OG2.webp" />
+    <style>html { background: #223D27; }</style>
     <link rel="icon" type="image/webp" href="/images/shared/iconn.webp" />
-    <!-- Google and Fontshare webfonts (used only on /vortex, /soccer-team, /noodle-place) are
-         injected lazily per-route — see src/hooks/useRouteFonts.ts — instead of loading here. -->
-    <!-- Preload custom display typeface to eliminate layout shift and FOUT -->
-    <link rel="preload" href="/fonts/Maghfirea.ttf" as="font" type="font/ttf" crossorigin="anonymous" />
+    <link rel="apple-touch-icon" href="/images/shared/apple-touch-icon.png" />
+    <link rel="preload" href="/fonts/Maghfirea.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Cherif Bouabdallah",
+        "url": "https://cherifbouabdallah.dev/",
+        "affiliation": { "@type": "CollegeOrUniversity", "name": "EPFL" },
+        "sameAs": [
+          "https://github.com/CherifBouabdallah",
+          "https://www.linkedin.com/in/cherif-bouabdallah/"
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <p style="padding: 2rem; color: #F6F0DF; font-family: monospace">
+        Cherif Bouabdallah — this site needs JavaScript. You can also find me on
+        <a style="color: inherit" href="https://github.com/CherifBouabdallah">GitHub</a> and
+        <a style="color: inherit" href="https://www.linkedin.com/in/cherif-bouabdallah/">LinkedIn</a>.
+      </p>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
-

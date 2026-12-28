@@ -1,108 +1,82 @@
-import { useEffect } from "react";
-import { useLocation } from "react-router-dom";
+import { useLayoutEffect, useRef } from "react";
+import { NavigationType, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { normalizePath } from "../data/routes";
+import { SECTIONS, sectionForPath, type SectionId } from "../data/sections";
+import { scrollToElement } from "../lib/scroll";
+import Contact from "./Contact";
 import Home from "./Home";
 import Portfolio from "./Portfolio";
-import Contact from "./Contact";
 
-type Language = "en" | "fr";
-
-interface MainPageProps {
-  lang: Language;
-  setLang: (l: Language) => void;
-  activeSection: string;
-  setActiveSection: (section: string) => void;
+/** The section the visitor is reading: the last one whose top passed 35% of the screen. */
+function sectionInView(): SectionId {
+  const { innerHeight, scrollY } = window;
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 100) return "contact";
+  let current: SectionId = "home";
+  for (const { id } of SECTIONS) {
+    const top = document.getElementById(id)?.getBoundingClientRect().top;
+    if (top !== undefined && top <= innerHeight * 0.35) current = id;
+  }
+  return current;
 }
 
-export default function MainPage({ lang, setLang, activeSection, setActiveSection }: MainPageProps) {
-  const location = useLocation();
+/**
+ * Home, Portfolio and Contact on one scrolling page, each with its own URL.
+ * The URL is the single source of truth and both sides follow it: links and the
+ * back button scroll to the section, and scrolling replaces the URL.
+ */
+export default function MainPage() {
+  const { pathname, key, state } = useLocation();
+  const navigationType = useNavigationType();
+  const navigate = useNavigate();
+  const section = sectionForPath(normalizePath(pathname)) ?? "home";
 
-  // Scroll to section on mount based on pathname or hash
-  useEffect(() => {
-    // Determine target section from pathname or hash
-    let targetId = "";
-    if (location.pathname === "/portfolio") {
-      targetId = "portfolio";
-    } else if (location.pathname === "/contact") {
-      targetId = "contact";
-    } else {
-      const hash = location.hash || window.location.hash;
-      if (hash) {
-        targetId = hash.replace("#", "");
-      }
-    }
+  const mounted = useRef(false);
+  const travellingUntil = useRef(0);
 
-    if (targetId) {
-      const timer = setTimeout(() => {
-        const el = document.getElementById(targetId);
-        if (el) {
-          el.scrollIntoView({ behavior: "smooth" });
-        }
-      }, 150); // slight delay to ensure layouts are stable and Lenis is active
-      return () => clearTimeout(timer);
-    }
-  }, [location.pathname, location.hash]);
+  // URL -> scroll. Runs before paint so a direct link opens on its section.
+  useLayoutEffect(() => {
+    const first = !mounted.current;
+    mounted.current = true;
+    // The scroll spy below only reports where the page already is. (Its entry
+    // stays in the history, so coming back to it later must scroll.)
+    if (!first && navigationType === NavigationType.Replace && state?.fromScroll) return;
+    const el = document.getElementById(section);
+    if (!el) return;
+    travellingUntil.current = performance.now() + scrollToElement(el, { immediate: first });
+    // `key` changes on every navigation, so clicking the current section's link works too.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
 
-  // Scroll spy to update the active navbar state based on scroll position.
-  // rAF-throttled (native scroll fires faster than one-per-frame) and bails
-  // out unless the section actually changed — setActiveSection lives in App
-  // and re-renders the whole tree, so calling it every scroll tick regardless
-  // of whether anything changed was the main React-scheduler cost on scroll.
-  useEffect(() => {
-    const sections = ["home", "portfolio", "contact"];
-    let ticking = false;
-    let lastSection = activeSection;
-
-    const computeSection = () => {
-      ticking = false;
-
-      // If near the bottom of the page, always show contact
-      const isAtBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 100;
-      let current = "home";
-
-      if (isAtBottom) {
-        current = "contact";
-      } else {
-        // Find the section whose top is closest to (but above) the viewport center
-        const viewportCenter = window.scrollY + window.innerHeight * 0.35;
-        for (const id of sections) {
-          const el = document.getElementById(id);
-          if (el && el.offsetTop <= viewportCenter) {
-            current = id;
-          }
-        }
-      }
-
-      if (current === lastSection) return;
-      lastSection = current;
-      setActiveSection(current);
-
-      // Update URL to reflect the current section with clean paths
-      const cleanPath = current === "home" ? "/" : `/${current}`;
-      if (window.location.pathname !== cleanPath) {
-        window.history.replaceState(null, "", cleanPath);
-      }
+  // Scroll -> URL. A layout effect, so it stops listening the moment the page is
+  // left: the next page resets the scroll, which must not count as "went home".
+  useLayoutEffect(() => {
+    let frame = 0;
+    const sync = () => {
+      frame = 0;
+      // Don't flash through the sections in between while a link is scrolling.
+      if (performance.now() < travellingUntil.current - 50) return;
+      const current = sectionInView();
+      if (current === section) return;
+      const path = SECTIONS.find(({ id }) => id === current)!.path;
+      navigate(path, { replace: true, state: { fromScroll: true } });
     };
-
-    const handleScroll = () => {
-      if (ticking) return;
-      ticking = true;
-      requestAnimationFrame(computeSection);
+    const schedule = () => {
+      frame ||= requestAnimationFrame(sync);
     };
-
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    // Run once on mount to set the correct initial state
-    computeSection();
-
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("scrollend", schedule);
     return () => {
-      window.removeEventListener("scroll", handleScroll);
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("scrollend", schedule);
     };
-  }, [setActiveSection]);
+  }, [navigate, section]);
 
   return (
-    <div className="w-full flex flex-col items-stretch justify-start bg-theme-bg">
-      <Home lang={lang} setLang={setLang} />
-      <Portfolio lang={lang} setLang={setLang} />
-      <Contact lang={lang} />
-    </div>
+    <main>
+      <Home />
+      <Portfolio />
+      <Contact />
+    </main>
   );
 }

@@ -1,446 +1,153 @@
-import { motion, AnimatePresence } from "framer-motion";
-import React, { useState, useEffect, useRef, useCallback, Suspense } from "react";
-import { useNavigate } from "react-router-dom";
-import { ArrowRight, Maximize2 } from "lucide-react";
-import { TRANSLATIONS } from "../data/translations";
+import { useCallback, useState, type MouseEvent } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import ProjectModal from "../components/ProjectModal";
 import SplitLine from "../components/SplitLine";
-import { usePlateStrike } from "../hooks/useBroadsheetMotion";
+import { PROJECTS, type Project } from "../data/projects";
+import { useLanguage } from "../lib/language";
+import { SPRING_MORPH, useMotionPrefs } from "../lib/motion";
 
-// Lazy load portfolio projects to decouple their heavy chunks from the Portfolio page initial load
-const Vortex = React.lazy(() => import("./Vortex"));
-const SoccerTeam = React.lazy(() => import("./SoccerTeam"));
-const NoodlePlace = React.lazy(() => import("./NoodlePlace"));
-const CampusDrop = React.lazy(() => import("./CampusDrop"));
-
-// Type declarations
-export type ModalKey = "vortex" | "soccer" | "noodle" | "campus";
-
-export interface FeaturedProject {
-  id: ModalKey;
-  number: string;
-  title: string;
-  descriptionKey: keyof typeof TRANSLATIONS.en;
-  githubUrl: string;
-  showGithub?: boolean;
-  layoutId: string;
-  bgColor: string;
-  reverse?: boolean;
-}
-
-// Static project database
-export const FEATURED_PROJECTS: FeaturedProject[] = [
-  {
-    id: "campus",
-    number: "01",
-    title: "CampusDrop",
-    descriptionKey: "campusDesc",
-    githubUrl: "https://github.com/CherifBouabdallah",
-    showGithub: false,
-    layoutId: "campusdrop-card",
-    bgColor: "#1B1517",
-  },
-  {
-    id: "soccer",
-    number: "02",
-    title: "Olympus FC",
-    descriptionKey: "soccerDesc",
-    githubUrl: "https://github.com/CherifBouabdallah",
-    showGithub: false,
-    layoutId: "soccer-team-card",
-    bgColor: "#FAFAF8",
-    reverse: true,
-  },
-  {
-    id: "vortex",
-    number: "03",
-    title: "Vortex",
-    descriptionKey: "vortexDesc",
-    githubUrl: "https://github.com/CherifBouabdallah",
-    showGithub: true,
-    layoutId: "vortex-sandbox-card",
-    bgColor: "#141212",
-  },
-  {
-    id: "noodle",
-    number: "04",
-    title: "Kiri Ramen",
-    descriptionKey: "ramenDesc",
-    githubUrl: "https://github.com/CherifBouabdallah",
-    showGithub: false,
-    layoutId: "noodle-place-card",
-    bgColor: "#121212",
-    reverse: true,
-  }
-];
-
-// Static poster for each project's hover preview — a real screenshot of the
-// live page, not the page itself. ponytail: the previous version mounted the
-// entire live NoodlePlace/SoccerTeam/Vortex component tree (full images, full
-// GSAP/Framer setup) inside this thumbnail and just CSS-scaled it down, which
-// meant paying full-page render cost for a shrunk-down decorative preview on
-// every hover. A static image costs nothing to animate.
-export const PROJECT_PREVIEW_POSTER: Record<ModalKey, string> = {
-  vortex: "/images/vortex/preview.webp",
-  soccer: "/images/soccer-team/preview.webp",
-  noodle: "/images/noodle-place/preview.webp",
-  campus: "/images/campusdrop/preview.webp",
-};
-
-// Shared Preview: static poster thumbnail with unified hover (Memoized)
-export const ProjectPreview = React.memo(({ onClick, layoutId, bgColor, children, hoverLabel = "Open Project" }: {
-  onClick: () => void;
-  layoutId: string;
-  bgColor: string;
-  children: React.ReactNode;
-  hoverLabel?: string;
-}) => {
-  const [isHovered, setIsHovered] = useState(false);
-
-  return (
-    <motion.div
-      onClick={onClick}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onClick();
-        }
-      }}
-      tabIndex={0}
-      role="button"
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      layoutId={layoutId}
-      transition={{ type: "spring", stiffness: 180, damping: 25 }}
-      whileHover={{ scale: 1.015 }}
-      className="w-full aspect-[16/10] border border-theme-text/10 cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-theme-text/40 focus-visible:ring-offset-2 focus-visible:ring-offset-theme-bg"
-      style={{ background: bgColor, borderRadius: 20, overflow: "hidden", position: "relative", clipPath: "inset(0 round 20px)" }}
-    >
-      <div className="absolute inset-0 pointer-events-none">
-        {children}
-      </div>
-      {/* Unified hover overlay */}
-      <div
-        className={`absolute inset-0 transition-all duration-300 flex items-center justify-center ${isHovered ? "bg-black/20" : "bg-transparent"}`}
-        style={{ borderRadius: 20 }}
-      >
-        <div className={`transition-all duration-300 bg-black/70 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/15 text-theme-text font-mono text-[9px] tracking-[0.25em] uppercase flex items-center gap-2 ${isHovered ? "opacity-100 scale-100" : "opacity-0 scale-90"}`}>
-          <ArrowRight size={10} strokeWidth={2.5} />
-          {hoverLabel}
-        </div>
-      </div>
-    </motion.div>
-  );
-});
-
-// Preview Modal Overlay (Memoized)
-interface PreviewModalProps {
-  onClose: () => void;
-  onExpand: () => void;
-  layoutId: string;
-  bgColor: string;
-  children: React.ReactNode;
-}
-
-export const PreviewModal = React.memo(({ onClose, onExpand, layoutId, bgColor, children }: PreviewModalProps) => {
-  const [isLayoutComplete, setIsLayoutComplete] = useState(false);
-
-  useEffect(() => {
-    // Fallback timer: in case onLayoutAnimationComplete doesn't fire for some reason
-    const fallbackTimer = setTimeout(() => {
-      setIsLayoutComplete(true);
-    }, 850);
-
-    return () => clearTimeout(fallbackTimer);
-  }, []);
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 z-[100] bg-black/80 flex items-center justify-center p-4 md:p-8 overflow-hidden cursor-pointer"
-      onClick={onClose}
-    >
-      <div
-        className="w-full h-full max-w-[1280px] max-h-[85vh] relative"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <motion.div
-          layoutId={layoutId}
-          transition={{ type: "spring", stiffness: 180, damping: 25 }}
-          onLayoutAnimationComplete={() => {
-            setIsLayoutComplete(true);
-          }}
-          className="w-full h-full border border-white/10 overflow-y-auto no-scrollbar cursor-default relative"
-          style={{ borderRadius: 28, transform: "translate3d(0,0,0)", backgroundColor: bgColor }}
-          data-lenis-prevent
-        >
-          <AnimatePresence mode="wait">
-            {!isLayoutComplete ? (
-              <div key="blank" className="w-full h-full" />
-            ) : (
-              <motion.div
-                key="content"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.3, ease: "easeOut" }}
-                className="w-full h-full"
-              >
-                {children}
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </motion.div>
-
-        {/* Floating "open full page" button — leaves the preview and navigates to the real route */}
-        <button
-          onClick={onExpand}
-          className="absolute top-6 left-6 z-[120] w-10 h-10 rounded-full bg-black/60 border border-white/10 hover:bg-white/10 hover:border-white/30 text-white flex items-center justify-center cursor-pointer transition-all duration-300 shadow-md"
-          title="Open full page"
-        >
-          <Maximize2 size={14} />
-        </button>
-
-        {/* Floating Close Button */}
-        <button
-          onClick={onClose}
-          className="absolute top-6 right-6 z-[120] w-10 h-10 rounded-full bg-black/60 border border-white/10 hover:bg-white/10 hover:border-white/30 text-white flex items-center justify-center font-mono text-[10px] tracking-wider cursor-pointer transition-all duration-300 shadow-md"
-          title="Close Preview (Esc)"
-        >
-          ESC
-        </button>
-      </div>
-    </motion.div>
-  );
-});
-
-const BG_COLOR: Record<ModalKey, string> = {
-  vortex: "#141212",
-  soccer: "#F4EFE4",
-  noodle: "#121212",
-  campus: "#1B1517",
-};
-
-// Contents-index metadata not carried by FeaturedProject — reuses existing
-// translated category labels rather than adding new ones.
-type CategoryKey = "sandboxLabel" | "webDesignLabel" | "ramenLabel" | "campusLabel";
-const PLATE_META: Record<ModalKey, { categoryKey: CategoryKey }> = {
-  vortex: { categoryKey: "sandboxLabel" },
-  soccer: { categoryKey: "webDesignLabel" },
-  noodle: { categoryKey: "ramenLabel" },
-  campus: { categoryKey: "campusLabel" },
-};
-
-function ProjectBody({ id, isCardPreview = false, startUnlocked = false }: { id: ModalKey; isCardPreview?: boolean; startUnlocked?: boolean }) {
-  if (id === "vortex") return <Vortex isPreview startUnlocked={startUnlocked} isCardPreview={isCardPreview} />;
-  if (id === "soccer") return <SoccerTeam isPreview isCardPreview={isCardPreview} />;
-  if (id === "campus") return <CampusDrop isPreview />;
-  return <NoodlePlace isPreview isCardPreview={isCardPreview} />;
-}
-
-// Standalone route for each project — the "open full page" button navigates
-// here, leaving the preview for the real page instead of trying to fake it.
-const ROUTE_PATH: Record<ModalKey, string> = {
-  vortex: "/vortex",
-  soccer: "/soccer-team",
-  noodle: "/noodle-place",
-  campus: "/campusdrop",
-};
+/** A plain click opens the preview; ctrl/cmd/middle click still opens the page in a new tab. */
+const isPlainClick = (e: MouseEvent) => e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey;
 
 interface IndexRowProps {
-  project: FeaturedProject;
-  t: (typeof TRANSLATIONS)["en"];
-  isHovered: boolean;
-  onHover: (id: ModalKey | null) => void;
-  onOpen: (id: ModalKey) => void;
+  project: Project;
+  highlighted: boolean;
+  onHighlight: (project: Project) => void;
+  onOpen: (project: Project) => void;
 }
 
-const IndexRow = React.memo(({ project, t, isHovered, onHover, onOpen }: IndexRowProps) => {
-  const meta = PLATE_META[project.id];
-  const handleOpen = useCallback(() => onOpen(project.id), [project.id, onOpen]);
+function IndexRow({ project, highlighted, onHighlight, onOpen }: IndexRowProps) {
+  const { t } = useLanguage();
+  // Fetch the page's code on the first sign of interest, so the click feels instant.
+  const handleInterest = () => {
+    project.Page.preload();
+    onHighlight(project);
+  };
 
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={`${t.openProjectLabel}: ${project.title}`}
-      onMouseEnter={() => onHover(project.id)}
-      onMouseLeave={() => onHover(null)}
-      onFocus={() => onHover(project.id)}
-      onBlur={() => onHover(null)}
-      onClick={handleOpen}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
+    <li>
+      <a
+        href={project.path}
+        aria-haspopup="dialog"
+        onPointerEnter={handleInterest}
+        onFocus={handleInterest}
+        onClick={(e) => {
+          if (!isPlainClick(e)) return;
           e.preventDefault();
-          handleOpen();
-        }
-      }}
-      className={`group grid grid-cols-[2.5rem_1fr] md:grid-cols-[3.5rem_1fr_auto] items-baseline gap-3 md:gap-8 py-6 md:py-7 border-b border-theme-bg/15 cursor-pointer transition-colors duration-300 focus-visible:outline-none ${isHovered ? "bg-theme-bg/[0.04]" : ""}`}
-    >
-      <span className="font-mono text-[11px] tracking-[0.2em] opacity-50">{project.number}</span>
-      <h3 className="font-maghfirea text-[clamp(1.5rem,4.2vw,3rem)] leading-none tracking-tight transition-transform duration-500 ease-out group-hover:translate-x-2">
-        {project.title}
-      </h3>
-      <span className="col-span-2 md:col-span-1 font-mono text-[9px] tracking-[0.25em] uppercase opacity-45 md:text-right whitespace-nowrap">
-        {t[meta.categoryKey]}
-      </span>
-    </div>
+          onOpen(project);
+        }}
+        className={`group grid grid-cols-[2.5rem_1fr] items-baseline gap-3 border-b border-theme-bg/15 py-6 transition-colors duration-300 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-theme-bg md:grid-cols-[3.5rem_1fr_auto] md:gap-8 md:py-7 ${
+          highlighted ? "bg-theme-bg/[0.04]" : ""
+        }`}
+      >
+        <span aria-hidden className="font-mono text-[11px] tracking-[0.2em] text-theme-bg/75">{project.number}</span>
+        <h3 className="font-maghfirea text-[clamp(1.5rem,4.2vw,3rem)] leading-none tracking-tight transition-transform duration-500 ease-out group-hover:translate-x-2">
+          {project.title}
+        </h3>
+        <span className="col-span-2 font-mono text-[9px] tracking-[0.25em] whitespace-nowrap text-theme-bg/75 uppercase md:col-span-1 md:text-right">
+          {t.categories[project.category]}
+        </span>
+      </a>
+    </li>
   );
-});
-
-interface PortfolioProps {
-  lang: "en" | "fr";
-  setLang: (l: "en" | "fr") => void;
 }
 
-export default function Portfolio({ lang }: PortfolioProps) {
-  const navigate = useNavigate();
-  const [isReady, setIsReady] = useState(false);
-  const [activeModal, setActiveModal] = useState<ModalKey | null>(null);
-  const [hoveredId, setHoveredId] = useState<ModalKey | null>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-
-  const t = TRANSLATIONS[lang];
-
-  usePlateStrike(titleRef, isReady);
-
-  useEffect(() => {
-    document.fonts.ready.then(() => setIsReady(true));
-  }, []);
-
-  useEffect(() => {
-    if (!activeModal) return;
-    const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setActiveModal(null);
-    };
-    window.addEventListener("keydown", handleEsc);
-    return () => window.removeEventListener("keydown", handleEsc);
-  }, [activeModal]);
-
-  useEffect(() => {
-    const lenis = (window as any).__lenis;
-    if (activeModal) {
-      document.documentElement.style.overflow = "hidden";
-      lenis?.stop();
-    } else {
-      document.documentElement.style.overflow = "";
-      lenis?.start();
-    }
-    return () => {
-      document.documentElement.style.overflow = "";
-      lenis?.start();
-    };
-  }, [activeModal]);
-
-  const handleOpen = useCallback((key: ModalKey) => setActiveModal(key), []);
-  const handleClose = useCallback(() => setActiveModal(null), []);
-  const handleExpand = useCallback(() => {
-    if (!activeModal) return;
-    const path = ROUTE_PATH[activeModal];
-    setActiveModal(null);
-    navigate(path);
-  }, [activeModal, navigate]);
-
-  const hoveredProject = hoveredId ? FEATURED_PROJECTS.find((p) => p.id === hoveredId) ?? null : null;
-  const activeProject = activeModal ? FEATURED_PROJECTS.find((p) => p.id === activeModal)! : null;
+/**
+ * The screenshot beside the index; it grows into the modal on click. Mouse only:
+ * the row it belongs to is the real link, for keyboards and screen readers.
+ */
+function PosterCard({ project, onOpen }: { project: Project; onOpen: (project: Project) => void }) {
+  const { t } = useLanguage();
+  const { transition } = useMotionPrefs();
 
   return (
-    <div
-      id="portfolio"
-      className="w-full relative bg-theme-text text-theme-bg selection:bg-theme-bg selection:text-theme-text overflow-hidden"
+    <motion.div
+      aria-hidden
+      layoutId={project.id}
+      onClick={() => onOpen(project)}
+      transition={transition(SPRING_MORPH)}
+      whileHover={{ scale: 1.015 }}
+      className="group relative aspect-[16/10] w-full cursor-pointer overflow-hidden border border-theme-text/10 select-none"
+      style={{ backgroundColor: project.background, borderRadius: 20 }}
     >
+      <img src={project.poster} alt="" width={640} height={400} decoding="async" className="h-full w-full object-cover object-top" />
+      <div className="absolute inset-0 flex items-center justify-center transition-colors duration-300 group-hover:bg-black/20">
+        <span className="flex scale-90 items-center gap-2 rounded-full border border-white/15 bg-black/80 px-5 py-2.5 font-mono text-[9px] tracking-[0.25em] text-theme-text uppercase opacity-0 transition duration-300 group-hover:scale-100 group-hover:opacity-100">
+          <ArrowRight size={10} strokeWidth={2.5} />
+          {t.openProject}
+        </span>
+      </div>
+    </motion.div>
+  );
+}
 
-      <div className="flex flex-col md:flex-row w-full">
-        {/* Left: masthead */}
-        <div className="w-full md:w-[36%] md:sticky md:top-0 md:h-screen flex flex-col items-center justify-center border-b md:border-b-0 md:border-r border-theme-bg/15 py-16 md:py-0 px-6 relative z-10">
-          <h2
-            ref={titleRef}
-            className="plate-strike font-maghfirea text-[clamp(2.4rem,7vw,5.5rem)] leading-[0.95] text-center"
-          >
-            <SplitLine text={t.portfolioTitle} />
+export default function Portfolio() {
+  const { t } = useLanguage();
+  const [highlighted, setHighlighted] = useState<Project | null>(null);
+  const [open, setOpen] = useState<Project | null>(null);
+  const handleClose = useCallback(() => setOpen(null), []);
+
+  return (
+    <section id="portfolio" className="relative w-full overflow-x-clip bg-theme-text text-theme-bg">
+      <div className="flex w-full flex-col md:flex-row">
+        {/* Masthead */}
+        <div className="flex w-full flex-col items-center justify-center border-b border-theme-bg/15 px-6 py-16 md:sticky md:top-0 md:h-screen md:w-[36%] md:border-r md:border-b-0 md:py-0">
+          <h2 className="text-center font-maghfirea text-[clamp(2.4rem,7vw,5.5rem)] leading-[0.95]">
+            <SplitLine text={t.nav.portfolio} />
           </h2>
-          <p className="font-mono text-[9px] md:text-[11px] tracking-[0.25em] uppercase opacity-60 max-w-sm leading-relaxed mt-6 text-center px-6">
+          <p className="mt-6 max-w-sm px-6 text-center font-mono text-[9px] leading-relaxed tracking-[0.25em] text-theme-bg/75 uppercase md:text-[11px]">
             {t.portfolioIntro}
           </p>
         </div>
 
-        {/* Right: numbered contents index + margin preview */}
-        <div className="w-full md:w-[64%] px-6 md:px-12 lg:px-16 py-16 md:py-24 relative z-10">
-          {isReady && (
-            <div className="grid grid-cols-1 md:grid-cols-[1fr_300px] gap-10 md:gap-14 items-start">
-              <div className="flex flex-col border-t border-theme-bg/15">
-                {FEATURED_PROJECTS.map((project) => (
-                  <IndexRow
-                    key={project.id}
-                    project={project}
-                    t={t}
-                    isHovered={hoveredId === project.id}
-                    onHover={setHoveredId}
-                    onOpen={handleOpen}
-                  />
-                ))}
-              </div>
+        {/* Numbered index, with the highlighted project's screenshot in the margin.
+            The highlight clears when the mouse leaves the whole block, not the row,
+            so it survives the trip across to the screenshot. */}
+        <div className="w-full px-6 py-16 md:w-[64%] md:px-12 md:py-24 lg:px-16">
+          <div
+            onPointerLeave={(e) => e.pointerType === "mouse" && !open && setHighlighted(null)}
+            className="grid grid-cols-1 items-start gap-10 md:grid-cols-[1fr_300px] md:gap-14"
+          >
+            <ul className="flex flex-col border-t border-theme-bg/15">
+              {PROJECTS.map((project) => (
+                <IndexRow
+                  key={project.id}
+                  project={project}
+                  highlighted={highlighted === project}
+                  onHighlight={setHighlighted}
+                  onOpen={setOpen}
+                />
+              ))}
+            </ul>
 
-              <div className="hidden md:block sticky top-32">
-                <AnimatePresence mode="wait">
-                  {hoveredProject ? (
-                    <motion.div
-                      key={hoveredProject.id}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.25, ease: "easeOut" }}
-                    >
-                      <ProjectPreview
-                        onClick={() => handleOpen(hoveredProject.id)}
-                        layoutId={hoveredProject.layoutId}
-                        bgColor={hoveredProject.bgColor}
-                        hoverLabel={t.openProjectHover}
-                      >
-                        <img
-                          src={PROJECT_PREVIEW_POSTER[hoveredProject.id]}
-                          alt=""
-                          width={1280}
-                          height={800}
-                          decoding="async"
-                          className="w-full h-full object-cover object-top"
-                        />
-                      </ProjectPreview>
-                    </motion.div>
+            {/* Stacked, so they cross-fade. The new one must mount at once, not wait for
+                the old one to leave: mounting after the modal would steal its layoutId. */}
+            <div className="sticky top-32 hidden md:grid">
+              <AnimatePresence initial={false}>
+                <motion.div
+                  key={highlighted?.id ?? "empty"}
+                  className="[grid-area:1/1]"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.2, ease: "easeOut" }}
+                >
+                  {highlighted ? (
+                    <PosterCard project={highlighted} onOpen={setOpen} />
                   ) : (
-                    <motion.div
-                      key="empty"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      exit={{ opacity: 0 }}
-                      className="w-full aspect-[16/10] border border-theme-bg/15 flex items-center justify-center"
-                    >
-                      <span className="font-mono text-[9px] tracking-[0.3em] uppercase opacity-30">
-                        {t.broadsheetContentsLabel}
-                      </span>
-                    </motion.div>
+                    <div className="flex aspect-[16/10] w-full items-center justify-center border border-theme-bg/15 font-mono text-[9px] tracking-[0.3em] text-theme-bg/75 uppercase">
+                      {t.contents}
+                    </div>
                   )}
-                </AnimatePresence>
-              </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
-          )}
+          </div>
         </div>
       </div>
 
-      <AnimatePresence>
-        {activeModal && activeProject && (
-          <PreviewModal
-            onClose={handleClose}
-            onExpand={handleExpand}
-            layoutId={activeProject.layoutId}
-            bgColor={BG_COLOR[activeModal]}
-          >
-            <Suspense fallback={null}>
-              <ProjectBody id={activeModal} startUnlocked />
-            </Suspense>
-          </PreviewModal>
-        )}
-      </AnimatePresence>
-    </div>
+      <AnimatePresence>{open && <ProjectModal key={open.id} project={open} onClose={handleClose} />}</AnimatePresence>
+    </section>
   );
 }

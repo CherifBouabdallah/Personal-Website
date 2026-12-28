@@ -1,12 +1,12 @@
 import { motion, type Variants } from "framer-motion";
-import { useEffect, useRef, useState } from "react";
-import { useRouteFonts, MONOCHROME_FONTS_HREF } from "../hooks/useRouteFonts";
-import { useMotionPrefs, EASE_ENTER } from "../lib/motion";
-import SplitLine from "../components/SplitLine";
-import { usePlateStrike } from "../hooks/useBroadsheetMotion";
-import { gsap, ScrollTrigger } from "../lib/gsapSetup";
-import DitherField from "../components/DitherField";
-import BackToPortfolioButton from "../components/BackToPortfolioButton";
+import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
+import BackToPortfolioButton from "../../components/BackToPortfolioButton";
+import DitherField from "../../components/DitherField";
+import SplitLine from "../../components/SplitLine";
+import type { ProjectPageProps } from "../../data/projects";
+import { OLYMPUS_FONTS, useRouteFonts } from "../../hooks/useRouteFonts";
+import { EASE_ENTER, useMotionPrefs } from "../../lib/motion";
+import { useFeaturedPin, useMarquee, useRuleDraw, useScrollFx } from "./scrollEffects";
 
 // ---------------------------------------------------------------- tokens
 // Luxury matchday-programme palette:
@@ -25,7 +25,7 @@ const NOISE_BG =
   "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E\")";
 
 // Layered print textures — rendered as absolutely-positioned overlays.
-const TEXTURE: Record<"lines" | "grid" | "diag" | "vlinesGold", React.CSSProperties> = {
+const TEXTURE: Record<"lines" | "grid" | "diag" | "vlinesGold", CSSProperties> = {
   lines: {
     backgroundImage:
       "repeating-linear-gradient(0deg, transparent, transparent 1px, #0D0C0A 1px, #0D0C0A 2px)",
@@ -51,12 +51,12 @@ const TEXTURE: Record<"lines" | "grid" | "diag" | "vlinesGold", React.CSSPropert
   },
 };
 
-function Texture({ style }: { style: React.CSSProperties }) {
+function Texture({ style }: { style: CSSProperties }) {
   return <div aria-hidden className="pointer-events-none absolute inset-0" style={style} />;
 }
 
 // ---------------------------------------------------------------- helpers
-const dead = (e: React.SyntheticEvent) => e.preventDefault();
+const dead = (e: SyntheticEvent) => e.preventDefault();
 
 const stagger: Variants = { hidden: {}, show: { transition: { staggerChildren: 0.06 } } };
 const fadeUp: Variants = {
@@ -93,43 +93,10 @@ function SectionIndex({ n, label }: { n: string; label: string }) {
   );
 }
 
-function ImagePlaceholder({ src, alt, description, treatment = "GRAYSCALE · HIGH CONTRAST", aspect = "4 / 5", inverted = false, className = "" }: {
-  src?: string; alt?: string; description: string; treatment?: string; aspect?: string; inverted?: boolean; className?: string;
-}) {
-  if (src) {
-    return (
-      <div
-        className={`relative overflow-hidden border-2 ${inverted ? "border-[#D8BC80] bg-[#0F1E17]" : "border-[#0D0C0A] bg-[#EDE6D6]"} ${className}`}
-        style={{ aspectRatio: aspect }}
-      >
-        <img
-          src={src}
-          alt={alt ?? description}
-          loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover"
-        />
-      </div>
-    );
-  }
-
+function Photo({ src, alt, aspect, className }: { src: string; alt: string; aspect: string; className: string }) {
   return (
-    <div
-      className={`relative overflow-hidden border-2 ${inverted ? "border-[#D8BC80] bg-[#0F1E17]" : "border-[#0D0C0A] bg-[#EDE6D6]"} ${className}`}
-      style={{ aspectRatio: aspect }}
-    >
-      <svg aria-hidden className="absolute inset-0 h-full w-full" preserveAspectRatio="none">
-        <line x1="0" y1="0" x2="100%" y2="100%" stroke={inverted ? "#3A4A3F" : "#D5CCB8"} strokeWidth="1" />
-        <line x1="100%" y1="0" x2="0" y2="100%" stroke={inverted ? "#3A4A3F" : "#D5CCB8"} strokeWidth="1" />
-      </svg>
-      <div className="absolute inset-0 flex items-center justify-center p-6">
-        <div className={`border px-4 py-3 text-center max-w-[36ch] ${inverted ? "border-[#D8BC80] bg-[#14261E] text-[#F4EFE4]" : "border-[#0D0C0A] bg-[#F4EFE4]"}`}>
-          <p className="text-[10px] font-bold tracking-[0.25em] uppercase" style={MONO}>[ image ]</p>
-          <p className={`mt-2 text-[10px] leading-relaxed uppercase tracking-wider ${inverted ? "text-[#B9A97E]" : "text-[#6E6555]"}`} style={MONO}>
-            {description}
-          </p>
-          <p className={`mt-2 text-[9px] tracking-[0.2em] ${inverted ? "text-[#B9A97E]" : "text-[#6E6555]"}`} style={MONO}>{treatment}</p>
-        </div>
-      </div>
+    <div className={`relative overflow-hidden ${className}`} style={{ aspectRatio: aspect }}>
+      <img src={src} alt={alt} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
     </div>
   );
 }
@@ -161,214 +128,6 @@ function Counter({ target, suffix = "" }: { target: number; suffix?: string }) {
   }, [target, reduced]);
 
   return <span ref={ref} className="tabular-nums">{count}{suffix}</span>;
-}
-
-// ponytail: default 3 layers (was 5) — backdrop-filter stacks are the main scroll cost
-function GradualBlur({ direction, steps = [1, 3, 8] }: { direction: "bottom" | "left" | "right"; steps?: number[] }) {
-  const toEdge = direction === "bottom" ? "to top" : direction === "left" ? "to right" : "to left";
-  return (
-    <div aria-hidden className="absolute inset-0 pointer-events-none">
-      {steps.map((px, i) => {
-        // each layer blurs a progressively nearer-the-edge band
-        const from = 100 - (i + 1) * (100 / steps.length);
-        const mask = `linear-gradient(${toEdge}, black ${from}%, transparent ${Math.min(from + 100 / steps.length + 10, 100)}%)`;
-        return (
-          <div key={px} className="absolute inset-0"
-            style={{ backdropFilter: `blur(${px}px)`, WebkitBackdropFilter: `blur(${px}px)`, maskImage: mask, WebkitMaskImage: mask }} />
-        );
-      })}
-    </div>
-  );
-}
-
-/** Draws every [data-rule] in from the left on scroll, once. Window scroller only. */
-function useRuleDraw(rootRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
-  const { reduced } = useMotionPrefs();
-  useEffect(() => {
-    if (!enabled || reduced) return;
-    const el = rootRef.current;
-    if (!el) return;
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>("[data-rule]").forEach((rule) => {
-        gsap.fromTo(rule, { scaleX: 0 }, {
-          scaleX: 1, duration: 0.8, ease: "power3.out",
-          scrollTrigger: { trigger: rule, start: "top 92%", once: true },
-        });
-      });
-    }, el);
-    return () => ctx.revert();
-  }, [rootRef, enabled, reduced]);
-}
-
-/**
- * Scroll choreography (window scroller only):
- *  - [data-drift="N"]    vertical parallax, N px each way, scrubbed
- *  - [data-drift-x="N"]  horizontal drift in xPercent, scrubbed (bg words)
- *  - [data-wipe]         clip-path wipe reveal, once
- *  - [data-hero-drift]   hero content recedes and fades as it scrolls out
- */
-function useScrollFx(rootRef: React.RefObject<HTMLDivElement | null>, enabled: boolean) {
-  const { reduced } = useMotionPrefs();
-  useEffect(() => {
-    if (!enabled || reduced) return;
-    const el = rootRef.current;
-    if (!el) return;
-    const ctx = gsap.context(() => {
-      gsap.utils.toArray<HTMLElement>("[data-drift]").forEach((node) => {
-        const amount = parseFloat(node.dataset.drift || "60");
-        gsap.fromTo(node, { y: amount }, {
-          y: -amount, ease: "none",
-          scrollTrigger: { trigger: node.parentElement ?? node, start: "top bottom", end: "bottom top", scrub: true },
-        });
-      });
-      gsap.utils.toArray<HTMLElement>("[data-drift-x]").forEach((node) => {
-        const amount = parseFloat(node.dataset.driftX || "12");
-        gsap.fromTo(node, { xPercent: amount }, {
-          xPercent: -amount, ease: "none",
-          scrollTrigger: { trigger: node.parentElement ?? node, start: "top bottom", end: "bottom top", scrub: true },
-        });
-      });
-      gsap.utils.toArray<HTMLElement>("[data-wipe]").forEach((node) => {
-        gsap.fromTo(node, { clipPath: "inset(0% 100% 0% 0%)" }, {
-          clipPath: "inset(0% 0% 0% 0%)", duration: 1.1, ease: "power4.inOut",
-          scrollTrigger: { trigger: node, start: "top 80%", once: true },
-        });
-      });
-      const hero = el.querySelector<HTMLElement>("[data-hero-drift]");
-      if (hero) {
-        gsap.to(hero, {
-          yPercent: -10, opacity: 0.35, ease: "none",
-          scrollTrigger: { trigger: hero.closest("section"), start: "top top", end: "bottom top", scrub: true },
-        });
-      }
-    }, el);
-    return () => ctx.revert();
-  }, [rootRef, enabled, reduced]);
-}
-
-
-
-/**
- * Pin-and-reveal for the featured player section: pins the section for one
- * viewport of scroll and reveals its content across that pinned range,
- * instead of a plain scroll-into-view fade — the "sticky intro" pattern.
- */
-function useFeaturedPin(
-  pinnedRef: React.RefObject<HTMLElement | null>,
-  sectionRef: React.RefObject<HTMLElement | null>,
-  enabled: boolean
-) {
-  const { reduced } = useMotionPrefs();
-  useEffect(() => {
-    if (!enabled || reduced) return;
-    const pinnedSection = pinnedRef.current;
-    const section = sectionRef.current;
-    if (!pinnedSection || !section) return;
-
-    const kicker = section.querySelector<HTMLElement>("[data-feat-kicker]");
-    const numeral = section.querySelector<HTMLElement>("[data-feat-numeral]");
-    const name = section.querySelector<HTMLElement>("[data-feat-name]");
-    const portrait = section.querySelector<HTMLElement>("[data-feat-portrait]");
-    const stats = section.querySelector<HTMLElement>("[data-feat-stats]");
-    if (!kicker || !numeral || !name || !portrait || !stats) return;
-
-    const ctx = gsap.context(() => {
-      // 1. Freeze/pin the preceding intro section ONLY while the card section is sliding up over it
-      ScrollTrigger.create({
-        trigger: section,
-        start: "top bottom",
-        end: "top top",
-        pin: pinnedSection,
-        pinSpacing: false,
-        invalidateOnRefresh: true,
-      });
-
-      gsap.set(kicker, { opacity: 0, y: 20 });
-      gsap.set(numeral, { opacity: 0, y: 80 });
-      gsap.set(name, { opacity: 0, y: 24 });
-      gsap.set(portrait, { clipPath: "inset(0% 0% 100% 0%)" });
-      gsap.set(stats, { opacity: 0, y: 24 });
-
-      // 2. Extra-rounded dynamic corner flattening (3.5rem / 56px -> 0rem) as card approaches top: 0
-      gsap.fromTo(
-        section,
-        { borderTopLeftRadius: "3.5rem", borderTopRightRadius: "3.5rem" },
-        {
-          borderTopLeftRadius: "0rem",
-          borderTopRightRadius: "0rem",
-          ease: "none",
-          scrollTrigger: {
-            trigger: section,
-            start: "top bottom",
-            end: "top top",
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
-        }
-      );
-
-      // 3. Interior content reveal timeline for the card section
-      gsap.timeline({
-        scrollTrigger: {
-          trigger: section,
-          start: "top top",
-          end: () => `+=${window.innerHeight}`,
-          pin: true,
-          scrub: 0.6,
-          anticipatePin: 1,
-          refreshPriority: 1,
-        },
-      })
-        .to(kicker, { opacity: 1, y: 0, duration: 0.15 })
-        .to(numeral, { opacity: 1, y: 0, duration: 0.35, ease: "power2.out" }, "<0.05")
-        .to(portrait, { clipPath: "inset(0% 0% 0% 0%)", duration: 0.4, ease: "power2.out" }, "<")
-        .to(name, { opacity: 1, y: 0, duration: 0.2 }, "-=0.15")
-        .to(stats, { opacity: 1, y: 0, duration: 0.2 }, "-=0.1");
-    });
-
-    ScrollTrigger.refresh();
-    (window as any).__lenis?.resize();
-
-    return () => {
-      ctx.revert();
-      ScrollTrigger.refresh();
-      (window as any).__lenis?.resize();
-    };
-  }, [pinnedRef, sectionRef, enabled, reduced]);
-}
-
-/**
- * Endless marquee driven by GSAP; when velocityReactive, scroll speed
- * multiplies the marquee's timeScale, which then eases back to 1.
- */
-function useMarquee(
-  trackRef: React.RefObject<HTMLDivElement | null>,
-  enabled: boolean,
-  velocityReactive: boolean,
-) {
-  useEffect(() => {
-    if (!enabled) return;
-    const track = trackRef.current;
-    if (!track) return;
-    const tween = gsap.to(track, { xPercent: -50, ease: "none", duration: 30, repeat: -1 });
-    let st: ScrollTrigger | undefined;
-    const proxy = { ts: 1 };
-    if (velocityReactive) {
-      st = ScrollTrigger.create({
-        onUpdate(self) {
-          const v = gsap.utils.clamp(1, 6, Math.abs(self.getVelocity()) / 700);
-          if (v > proxy.ts) {
-            proxy.ts = v;
-            gsap.to(proxy, {
-              ts: 1, duration: 1.4, ease: "power2.out", overwrite: true,
-              onUpdate: () => tween.timeScale(proxy.ts),
-            });
-          }
-        },
-      });
-    }
-    return () => { st?.kill(); tween.kill(); };
-  }, [trackRef, enabled, velocityReactive]);
 }
 
 // ---------------------------------------------------------------- data
@@ -411,51 +170,26 @@ const FIXTURES = [
 ] as const;
 
 // ---------------------------------------------------------------- page
-interface SoccerTeamProps {
-  isPreview?: boolean;
-  onClose?: () => void;
-  isCardPreview?: boolean;
-}
-
-export default function SoccerTeam({ isPreview = false, onClose, isCardPreview = false }: SoccerTeamProps) {
-  useRouteFonts([MONOCHROME_FONTS_HREF]);
-  const rootRef = useRef<HTMLDivElement>(null);
+export default function Olympus({ isPreview = false }: ProjectPageProps) {
+  const fontsReady = useRouteFonts(OLYMPUS_FONTS);
   const { reduced } = useMotionPrefs();
 
-  const [fontsReady, setFontsReady] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    document.fonts.ready.then(() => { if (alive) setFontsReady(true); });
-    return () => { alive = false; };
-  }, []);
+  // Scroll effects read the window's scroll, and the portfolio preview scrolls
+  // inside a box: there the page stays still. They also wait for the fonts,
+  // since every trigger position depends on the final text layout.
+  const scrollFx = fontsReady && !isPreview;
+  const headline = { ready: fontsReady, animate: !isPreview };
+  const dither = { animate: !reduced, pixelSize: 3.5, paper: INK };
 
-  // GSAP scroll reveals only make sense against the window scroller —
-  // disabled in the Portfolio modal, where the page scrolls inside a div.
-  const gsapReveals = fontsReady && !isPreview && !isCardPreview;
-
-  const heroRef = useRef<HTMLDivElement>(null);
-  const manifestoRef = useRef<HTMLDivElement>(null);
-  const ctaRef = useRef<HTMLDivElement>(null);
-  const pinnedTeamRef = useRef<HTMLElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const squadRef = useRef<HTMLElement>(null);
   const featuredRef = useRef<HTMLElement>(null);
   const marqueeRef = useRef<HTMLDivElement>(null);
 
-  useRuleDraw(rootRef, gsapReveals);
-  useScrollFx(rootRef, gsapReveals);
-  usePlateStrike(heroRef, gsapReveals, { stagger: 0.08, distance: -40 });
-  usePlateStrike(manifestoRef, gsapReveals, { stagger: 0.06 });
-  usePlateStrike(ctaRef, gsapReveals, { stagger: 0.07 });
-  useFeaturedPin(pinnedTeamRef, featuredRef, gsapReveals);
-  useMarquee(marqueeRef, !reduced && !isCardPreview, gsapReveals);
-
-  useEffect(() => {
-    if (!gsapReveals) return;
-    const timer = setTimeout(() => {
-      ScrollTrigger.refresh();
-      (window as any).__lenis?.resize();
-    }, 100);
-    return () => clearTimeout(timer);
-  }, [gsapReveals]);
+  useRuleDraw(rootRef, scrollFx);
+  useScrollFx(rootRef, scrollFx);
+  useFeaturedPin(squadRef, featuredRef, scrollFx);
+  useMarquee(marqueeRef, !reduced, scrollFx);
 
   return (
     <div
@@ -468,8 +202,7 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
       <div
         aria-hidden
         className={`${isPreview ? "absolute" : "fixed"} inset-0 pointer-events-none z-40`}
-        // ponytail: layer-promote to avoid re-rasterizing the feTurbulence
-        // filter every paint — same fix as Grain.tsx, see its comment.
+        // Its own layer, so the noise filter is drawn once and not on every paint.
         style={{ backgroundImage: NOISE_BG, opacity: 0.02, transform: "translateZ(0)" }}
       />
 
@@ -495,23 +228,13 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
             ))}
           </nav>
 
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => onClose?.()}
-              className="text-[10px] tracking-[0.25em] uppercase underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#0D0C0A] focus-visible:outline-offset-2 min-h-[44px] px-2 cursor-pointer"
-              style={MONO}
-            >
-              {onClose ? "Close" : "Back"}
-            </button>
-            <button
+          <button
               type="button"
               className="hidden sm:flex items-center gap-2 bg-[#0D0C0A] text-[#F4EFE4] px-5 min-h-[44px] text-[10px] tracking-[0.25em] uppercase font-medium border border-[#0D0C0A] hover:bg-[#A07C3E] hover:text-[#0D0C0A] hover:border-[#A07C3E] transition-none focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-[#0D0C0A] focus-visible:outline-offset-[3px] cursor-pointer"
               style={MONO}
             >
               Season Tickets <span aria-hidden>→</span>
             </button>
-          </div>
         </div>
       </header>
 
@@ -520,11 +243,11 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
         <section className="relative min-h-[100dvh] flex flex-col justify-center overflow-hidden pt-16 bg-[#0D0C0A] text-[#F4EFE4]">
           {/* champagne dot-dither field, full-bleed (PixelBlast-style circle variant) */}
           <div aria-hidden className="absolute inset-0 opacity-50">
-            <DitherField animate={!isCardPreview && !reduced} speed={0.4} pixelSize={3.5} dot ink={CHAMP} paper={INK} />
+            <DitherField {...dither} speed={0.4} ink={CHAMP} />
           </div>
           <Texture style={TEXTURE.vlinesGold} />
 
-          <div ref={heroRef} data-hero-drift className="relative max-w-6xl mx-auto w-full px-6 md:px-8 lg:px-12 py-24">
+          <div data-hero-drift className="relative max-w-6xl mx-auto w-full px-6 md:px-8 lg:px-12 py-24">
             {/* kicker */}
             <div className="flex items-center gap-4">
               <span aria-hidden className="h-px w-12 bg-[#D8BC80]" />
@@ -539,10 +262,10 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
               className="mt-8 font-black uppercase leading-[0.85] tracking-tighter text-[clamp(4rem,17vw,15rem)]"
               style={DISPLAY}
             >
-              <SplitLine text="OLYMPUS" />
+              <SplitLine text="OLYMPUS" {...headline} distance={40} />
             </h1>
             <p className="mt-2 md:text-right italic text-[clamp(1.75rem,5vw,4rem)] leading-none text-[#D8BC80]" style={DISPLAY}>
-              <SplitLine text="Football Club" />
+              <SplitLine text="Football Club" {...headline} stagger={0.08} distance={40} />
             </p>
 
             {/* thick rule terminated by a bordered square */}
@@ -602,9 +325,7 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
                 </div>
               ))}
             </div>
-            {/* ponytail: flat gradient instead of GradualBlur — the band behind is
-                a solid color, so fading to it looks identical to blurring it, without
-                the backdrop-filter cost of doing so on every marquee animation frame */}
+            {/* Fades both ends into the band. */}
             <div className="absolute inset-y-0 left-0 w-24 bg-gradient-to-r from-[#14261E] to-transparent" />
             <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-[#14261E] to-transparent" />
           </div>
@@ -627,10 +348,10 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
 
           <div className="relative max-w-6xl mx-auto">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-16">
-              <div className="lg:col-span-5" ref={manifestoRef}>
+              <div className="lg:col-span-5">
                 <SectionIndex n="01" label="The Club" />
                 <h2 className="mt-6 text-5xl md:text-6xl lg:text-7xl leading-[1.02] tracking-tight" style={DISPLAY}>
-                  <SplitLine text="Discipline is a style." />
+                  <SplitLine text="Discipline is a style." {...headline} stagger={0.06} />
                 </h2>
                 <Rule weight={2} tone="gold" animated className="mt-8 max-w-[120px]" />
               </div>
@@ -667,7 +388,7 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
         </section>
 
         {/* ---------------------------------------------- 02 · first team */}
-        <section ref={pinnedTeamRef} className="relative z-10 bg-[#F4EFE4] min-h-screen py-24 md:py-32 lg:py-40 px-6 md:px-8 lg:px-12">
+        <section ref={squadRef} className="relative z-10 bg-[#F4EFE4] min-h-screen py-24 md:py-32 lg:py-40 px-6 md:px-8 lg:px-12">
           <Rule weight={4} className="absolute top-0 left-0" />
           <div className="max-w-6xl mx-auto">
             <div className="flex items-end justify-between gap-6">
@@ -721,7 +442,7 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
               <div className="lg:col-span-6 relative">
                 <p data-feat-kicker className="text-[11px] tracking-[0.3em] uppercase text-[#D8BC80]" style={MONO}>Featured — Striker</p>
-                <div data-feat-numeral aria-hidden className="leading-[0.75] font-black text-[clamp(10rem,28vw,22rem)] select-none -ml-4 text-[#D8BC80]" style={DISPLAY}>9</div>
+                <div data-feat-numeral aria-hidden className="leading-[0.75] font-black text-[clamp(10rem,28vw,22rem)] select-none -ml-4 lining-nums text-[#D8BC80]" style={DISPLAY}>9</div>
                 <div data-feat-name>
                   <h2 className="mt-4 text-4xl md:text-5xl tracking-tight" style={DISPLAY}>Luca Moretti</h2>
                   <p className="mt-3 text-[11px] tracking-[0.3em] uppercase text-[#D8BC80]/80" style={MONO}>№ 9 — Striker — Italy</p>
@@ -729,13 +450,11 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
               </div>
 
               <div className="lg:col-span-6" data-feat-portrait>
-                <ImagePlaceholder
-                  inverted
+                <Photo
                   src="/images/soccer-team/no9.webp"
                   alt="Luca Moretti, Olympus FC striker, mid-air overhead kick"
-                  description="Full-body studio portrait of striker Luca Moretti, black & white, dark background"
-                  treatment="GRAYSCALE · HIGH CONTRAST · DARK SET"
                   aspect="4 / 5"
+                  className="border-2 border-[#D8BC80] bg-[#0F1E17]"
                 />
               </div>
             </div>
@@ -797,7 +516,7 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
 
         <section className="relative z-20 bg-[#0D0C0A] text-[#F4EFE4] py-24 md:py-32 px-6 md:px-8 lg:px-12 overflow-hidden">
           <div aria-hidden className="absolute inset-0 opacity-30">
-            <DitherField animate={!isCardPreview && !reduced} speed={0.35} pixelSize={3.5} dot ink={GOLD} paper={INK} />
+            <DitherField {...dither} speed={0.35} ink={GOLD} />
           </div>
           <Texture style={TEXTURE.vlinesGold} />
           <div className="relative max-w-6xl mx-auto">
@@ -831,13 +550,11 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
               {/* image: the ONE sanctioned slow hover (border thickens, 300ms) */}
               <div className="lg:col-span-7 group" data-wipe>
                 <div className="border-2 border-[#0D0C0A] group-hover:border-4 group-hover:-m-[2px] transition-all duration-100 overflow-hidden">
-                  <ImagePlaceholder
+                  <Photo
                     src="/images/soccer-team/stadium.webp"
                     alt="Aerial view of Olympus Arena at dusk during a match"
-                    description="Aerial black & white photograph of the stadium's retractable geometric steel roof"
-                    treatment="GRAYSCALE · ARCHITECTURAL · AERIAL"
                     aspect="16 / 10"
-                    className="border-0"
+                    className="bg-[#EDE6D6]"
                   />
                 </div>
               </div>
@@ -888,14 +605,14 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
           <Rule weight={8} tone="gold" className="absolute top-0 left-0" />
           {/* same dot-dither field as the hero, champagne on ink */}
           <div aria-hidden className="pointer-events-none absolute inset-0 opacity-40">
-            <DitherField animate={!isCardPreview && !reduced} speed={0.4} pixelSize={3.5} dot ink={CHAMP} paper={INK} />
+            <DitherField {...dither} speed={0.4} ink={CHAMP} />
           </div>
           {/* soft ink pool behind the centered content */}
           <div aria-hidden className="pointer-events-none absolute inset-0"
             style={{ backgroundImage: "radial-gradient(ellipse at center, #0D0C0A 25%, transparent 75%)" }} />
-          <div ref={ctaRef} className="relative max-w-4xl mx-auto text-center">
+          <div className="relative max-w-4xl mx-auto text-center">
             <h2 className="text-6xl md:text-7xl lg:text-8xl leading-[0.95] tracking-tight uppercase font-bold" style={DISPLAY}>
-              <SplitLine text="Join the First Eleven" />
+              <SplitLine text="Join the First Eleven" {...headline} stagger={0.07} />
             </h2>
             <p className="mt-8 text-lg leading-relaxed text-[#F4EFE4]/70 max-w-[48ch] mx-auto">
               Season 2026–27 registration of interest. Early access to fixtures, programmes and season tickets.
@@ -925,11 +642,12 @@ export default function SoccerTeam({ isPreview = false, onClose, isCardPreview =
         </section>
       </main>
 
-      {!isPreview && !isCardPreview && (
-        <div aria-hidden className="fixed bottom-0 left-0 right-0 h-24 z-30 pointer-events-none">
-          {/* ponytail: single blur layer here — a 5-layer stack over full-width scrolling content is the priciest thing on the page */}
-          <GradualBlur direction="bottom" steps={[6]} />
-        </div>
+      {/* Softens the bottom edge. One layer: backdrop blur over scrolling content is expensive. */}
+      {!isPreview && (
+        <div
+          aria-hidden
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-24 backdrop-blur-[6px] [mask-image:linear-gradient(to_top,black,transparent)]"
+        />
       )}
 
       {/* ------------------------------------------------ footer */}

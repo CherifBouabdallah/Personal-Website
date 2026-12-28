@@ -1,111 +1,60 @@
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-import { useState, useEffect } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import type { ReactNode } from "react";
 import { motion } from "framer-motion";
 import { Home } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import CharRise from "../components/CharRise";
+import Footer from "../components/Footer";
+import { useLanguage } from "../lib/language";
+import { EASE_ENTER, useMotionPrefs } from "../lib/motion";
+
+function Rise({ delay, children }: { delay: number; children: ReactNode }) {
+  const { reduced } = useMotionPrefs();
+  return (
+    <motion.div
+      initial={reduced ? false : { opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 1, ease: EASE_ENTER, delay }}
+    >
+      {children}
+    </motion.div>
+  );
+}
 
 export default function NotFound() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  const [isReady, setIsReady] = useState(false);
-
-  useEffect(() => {
-    document.fonts.ready.then(() => setIsReady(true));
-  }, []);
-
-  const headingText = "404";
-  const subText = "Not Found";
+  const { t } = useLanguage();
+  const { pathname } = useLocation();
+  const [before, after] = t.notFoundMessage.split("{path}");
 
   return (
-    <div className="w-full min-h-screen flex flex-col items-center justify-center relative bg-theme-bg text-theme-text overflow-hidden select-none px-6">
+    <main className="relative flex min-h-screen w-full flex-col items-center justify-center gap-8 overflow-hidden px-6 text-center text-theme-text">
+      <h1 className="font-maghfirea text-[clamp(6rem,18vw,260px)] leading-[0.8]">
+        <CharRise text="404" distance={150} stagger={0.08} />
+      </h1>
 
-
-      {/* Main Content Card */}
-      <div className="max-w-2xl text-center z-10 flex flex-col items-center justify-center gap-8">
-
-        {/* Massive Staggered 404 Heading */}
-        <div className="relative">
-          <h1 className="font-maghfirea text-[clamp(6rem,18vw,260px)] text-theme-text leading-[0.8] select-none flex justify-center gap-x-[0.05em]">
-            {(() => {
-              let charCounter = 0;
-              return headingText.split("").map((char, charIndex) => {
-                const globalIndex = charCounter++;
-                return (
-                  <span key={charIndex} className="inline-block overflow-hidden" style={{ paddingBottom: "0.08em" }}>
-                    <motion.span
-                      className="inline-block"
-                      initial={{ opacity: 0, y: 150, filter: "blur(12px)" }}
-                      animate={isReady ? { opacity: 1, y: 0, filter: "blur(0px)" } : { opacity: 0, y: 150, filter: "blur(12px)" }}
-                      transition={{
-                        opacity: { duration: 1.0, delay: globalIndex * 0.08 },
-                        y: { duration: 1.2, ease: [0.16, 1, 0.3, 1], delay: globalIndex * 0.08 },
-                        filter: { duration: 0.8, delay: globalIndex * 0.08 }
-                      }}
-                    >
-                      {char}
-                    </motion.span>
-                  </span>
-                );
-              });
-            })()}
-          </h1>
-
-
-        </div>
-
-        {/* Subtitle & Message Block */}
-        <div className="space-y-4 max-w-md">
-          {/* Subtext: "Not Found" */}
-          <h2 className="overflow-hidden">
-            <motion.span
-              className="block font-serif italic text-2xl md:text-3xl text-theme-muted"
-              initial={{ opacity: 0, y: 30 }}
-              animate={isReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 30 }}
-              transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1], delay: 0.5 }}
-            >
-              {subText}
-            </motion.span>
-          </h2>
-
-          {/* Description including target path */}
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={isReady ? { opacity: 0.65, y: 0 } : { opacity: 0, y: 20 }}
-            transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1], delay: 0.6 }}
-            className="font-mono text-[11px] sm:text-xs leading-relaxed text-theme-text tracking-wide"
-          >
-            The page <code className="bg-black/20 px-2 py-0.5 rounded text-theme-muted text-[10px] sm:text-[11px] border border-white/5 font-semibold break-all">{location.pathname}</code> was not found on this server.
-          </motion.p>
-        </div>
-
-        {/* Action Button */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={isReady ? { opacity: 1, y: 0 } : { opacity: 0, y: 20 }}
-          transition={{ duration: 1.0, ease: [0.16, 1, 0.3, 1], delay: 0.7 }}
-          className="mt-4"
-        >
-          <button
-            onClick={() => navigate("/")}
-            className="group inline-flex items-center justify-center gap-2 py-3 px-6 rounded-xl bg-theme-text/5 hover:bg-theme-text/10 text-theme-text border border-theme-text/15 font-mono text-[10px] font-bold tracking-widest active:scale-[0.98] transition-all duration-200 cursor-pointer"
-          >
-            <Home size={12} className="group-hover:-translate-y-0.5 transition-transform duration-300" />
-            RETURN TO HOME PAGE
-          </button>
-        </motion.div>
-
+      <div className="max-w-md space-y-4">
+        <Rise delay={0.3}>
+          <p className="font-serif text-2xl text-theme-muted italic md:text-3xl">{t.notFound}</p>
+        </Rise>
+        <Rise delay={0.4}>
+          <p className="font-mono text-[11px] leading-relaxed tracking-wide text-theme-text/70 sm:text-xs">
+            {before}
+            <code className="rounded border border-white/5 bg-black/20 px-2 py-0.5 font-semibold break-all text-theme-muted">{pathname}</code>
+            {after}
+          </p>
+        </Rise>
       </div>
 
+      <Rise delay={0.5}>
+        <Link
+          to="/"
+          className="group mt-4 inline-flex items-center gap-2 rounded-xl border border-theme-text/15 bg-theme-text/5 px-6 py-3 font-mono text-[10px] font-bold tracking-widest uppercase transition duration-200 hover:bg-theme-text/10 active:scale-[0.98]"
+        >
+          <Home size={12} aria-hidden className="transition-transform duration-300 group-hover:-translate-y-0.5" />
+          {t.backHome}
+        </Link>
+      </Rise>
 
-
-      {/* Footnote matching other pages */}
-      <footer className="absolute bottom-8 font-mono text-[9px] tracking-[0.2em] opacity-35 select-none pointer-events-none">
-        © {new Date().getFullYear()} CHERIF BOUABDALLAH
-      </footer>
-
-    </div>
+      <Footer style={{ opacity: 0.65 }} />
+    </main>
   );
 }

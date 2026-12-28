@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate } from "react-router-dom";
+import { useMotionPrefs } from "../lib/motion";
 
 // Egg pixel art configuration
 const EGG_COLORS: Record<string, string> = {
@@ -91,12 +92,24 @@ interface Sparkle {
 interface RisingSparkle {
   id: number;
   x: number;
+  /** Picked once: choosing them during render would redirect sparkles mid-flight. */
+  driftX: number;
+  rise: number;
   color: string;
+}
+
+function PixelSparkle({ color }: { color: string }) {
+  return (
+    <svg viewBox="0 0 3 3" className="w-full h-full">
+      <path d="M1 0h1v3h-1z" fill="#FFF" />
+      <path d="M0 1h1v1h-1zM2 1h1v1h-1z" fill={color} />
+    </svg>
+  );
 }
 
 export default function Secret101() {
   const navigate = useNavigate();
-  const prefersReducedMotion = useReducedMotion();
+  const { reduced: prefersReducedMotion } = useMotionPrefs();
   const [step, setStep] = useState<"password" | "egg" | "broken">("password");
   const [passwordInput, setPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState(false);
@@ -113,11 +126,6 @@ export default function Secret101() {
       inputRef.current?.focus();
     }
   }, [step]);
-
-  // Scroll to top on mount to ensure perfect centering alignment
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, []);
 
   // Handle password verification (obfuscated base64 of 'paris' to prevent static analysis bundle scanning)
   const handlePasswordSubmit = (e: React.FormEvent) => {
@@ -186,6 +194,8 @@ export default function Secret101() {
         {
           id: counter++,
           x: (Math.random() - 0.5) * 60,
+          driftX: (Math.random() - 0.5) * 30,
+          rise: 100 + Math.random() * 60,
           color: ["#FFD700", "#FFF", "#FF85A1"][Math.floor(Math.random() * 3)],
         },
       ]);
@@ -224,15 +234,13 @@ export default function Secret101() {
   });
 
   return (
-    <div className="fixed inset-0 w-screen h-[100dvh] bg-theme-bg z-[100] flex flex-col items-center justify-center select-none overflow-hidden text-theme-text px-6 pb-16 md:pb-0">
-      
+    <main lang="fr" className="fixed inset-0 w-screen h-[100dvh] bg-theme-bg z-[100] flex flex-col items-center justify-center select-none overflow-hidden text-theme-text px-6 pb-16 md:pb-0">
+
       {/* Background radial soft light grid to fit the theme */}
       <div className="absolute inset-0 bg-[radial-gradient(rgba(246,240,223,0.03)_1px,transparent_0)] bg-[size:16px_16px] opacity-70 pointer-events-none" />
 
-
-
       <AnimatePresence mode="wait">
-        
+
         {/* STEP 1: PASSWORD SCREEN */}
         {step === "password" && (
           <motion.div
@@ -273,6 +281,7 @@ export default function Secret101() {
                   if (passwordError) setPasswordError(false);
                 }}
                 placeholder="Mot de passe..."
+                aria-label="Mot de passe"
                 className="w-full bg-transparent border-b border-theme-text/20 focus:border-theme-text outline-none text-center font-mono py-2 text-base transition-colors tracking-wide text-theme-text placeholder-theme-text/30"
                 autoComplete="off"
                 spellCheck="false"
@@ -364,7 +373,7 @@ export default function Secret101() {
             animate="animate"
             className="flex flex-col items-center justify-center z-10 relative -translate-y-8 sm:-translate-y-12"
           >
-            
+
             {/* Sparkles Particle Burst */}
             {sparkles.map((sp) => (
               <motion.div
@@ -384,13 +393,7 @@ export default function Secret101() {
                 className="absolute pointer-events-none"
                 style={{ width: sp.size, height: sp.size }}
               >
-                <svg viewBox="0 0 3 3" className="w-full h-full">
-                  <rect x="1" y="0" width="1" height="1" fill="#FFF" />
-                  <rect x="0" y="1" width="1" height="1" fill={sp.color} />
-                  <rect x="1" y="1" width="1" height="1" fill="#FFF" />
-                  <rect x="2" y="1" width="1" height="1" fill={sp.color} />
-                  <rect x="1" y="2" width="1" height="1" fill="#FFF" />
-                </svg>
+                <PixelSparkle color={sp.color} />
               </motion.div>
             ))}
 
@@ -400,22 +403,16 @@ export default function Secret101() {
                 key={`rising-${sp.id}`}
                 initial={{ x: sp.x, y: 0, opacity: 1, scale: 0.6 }}
                 animate={{
-                  y: -100 - Math.random() * 60,
+                  y: -sp.rise,
                   opacity: 0,
                   scale: [0.6, 1.1, 0.2],
-                  x: sp.x + (Math.random() - 0.5) * 30,
+                  x: sp.x + sp.driftX,
                 }}
                 transition={{ duration: 1.6, ease: "easeOut" }}
                 className="absolute pointer-events-none"
                 style={{ width: 8, height: 8 }}
               >
-                <svg viewBox="0 0 3 3" className="w-full h-full">
-                  <rect x="1" y="0" width="1" height="1" fill="#FFF" />
-                  <rect x="0" y="1" width="1" height="1" fill={sp.color} />
-                  <rect x="1" y="1" width="1" height="1" fill="#FFF" />
-                  <rect x="2" y="1" width="1" height="1" fill={sp.color} />
-                  <rect x="1" y="2" width="1" height="1" fill="#FFF" />
-                </svg>
+                <PixelSparkle color={sp.color} />
               </motion.div>
             ))}
 
@@ -524,6 +521,6 @@ export default function Secret101() {
         )}
 
       </AnimatePresence>
-    </div>
+    </main>
   );
 }

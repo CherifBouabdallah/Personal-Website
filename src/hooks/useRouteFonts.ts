@@ -1,38 +1,60 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
-// Module-level so a stylesheet is only ever injected once per session,
-// even if the owning route mounts/unmounts multiple times.
-const injectedHrefs = new Set<string>();
+/** Don't hold a page's entrance back for longer than this on a slow font host. */
+const TIMEOUT_MS = 2000;
 
-/**
- * Lazily injects <link rel="stylesheet"> tags for webfonts that only a
- * specific route needs, instead of loading them globally in index.html.
- */
-export function useRouteFonts(hrefs: string[]) {
-  useEffect(() => {
-    hrefs.forEach((href) => {
-      if (injectedHrefs.has(href)) return;
-      injectedHrefs.add(href);
+// One entry per stylesheet, shared by every mount, so each loads once per session.
+const loads = new Map<string, Promise<void>>();
 
-      const preconnect = document.createElement("link");
-      preconnect.rel = "preconnect";
-      preconnect.href = new URL(href).origin;
-      preconnect.crossOrigin = "anonymous";
-      document.head.appendChild(preconnect);
-
+function loadStylesheet(href: string): Promise<void> {
+  let load = loads.get(href);
+  if (!load) {
+    load = new Promise<void>((resolve) => {
       const stylesheet = document.createElement("link");
       stylesheet.rel = "stylesheet";
       stylesheet.href = href;
+      stylesheet.onload = () => resolve();
+      stylesheet.onerror = () => resolve(); // fall back to system fonts
       document.head.appendChild(stylesheet);
     });
-  }, [hrefs]);
+    loads.set(href, load);
+  }
+  return load;
 }
 
-export const GOOGLE_FONTS_HREF =
+/**
+ * Loads webfonts only one route needs, instead of globally in index.html.
+ * Returns true once they're usable, so scroll effects can measure final layout.
+ */
+export function useRouteFonts(href: string): boolean {
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    const done = () => alive && setReady(true);
+    const timer = setTimeout(done, TIMEOUT_MS);
+
+    loadStylesheet(href)
+      // The browser only requests font files once text uses them: give it a frame.
+      .then(() => new Promise(requestAnimationFrame))
+      .then(() => document.fonts.ready)
+      .then(done);
+
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [href]);
+
+  return ready;
+}
+
+export const VORTEX_FONTS =
   "https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,200..800&family=Plus+Jakarta+Sans:ital,wght@0,200..800;1,200..800&family=Geist+Mono:wght@100..900&display=swap";
 
-export const FONTSHARE_HREF =
-  "https://api.fontshare.com/v2/css?f[]=satoshi@300,400,500,700,900&f[]=clash-display@400,500,600,700&f[]=cabinet-grotesk@800,700,500,400&display=swap";
+// Fontshare only returns the first family of a request: one family per URL.
+export const KIRI_FONTS =
+  "https://api.fontshare.com/v2/css?f[]=cabinet-grotesk@400,500,700,800&display=swap";
 
-export const MONOCHROME_FONTS_HREF =
+export const OLYMPUS_FONTS =
   "https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Source+Serif+4:ital,opsz,wght@0,8..60,300..600;1,8..60,300..600&family=JetBrains+Mono:wght@300..700&display=swap";

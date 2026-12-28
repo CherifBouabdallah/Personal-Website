@@ -1,17 +1,12 @@
-import { motion, HTMLMotionProps } from "framer-motion";
+import { motion, type HTMLMotionProps } from "framer-motion";
 
-interface FooterProps extends HTMLMotionProps<"footer"> {
-  className?: string;
-}
-
-export default function Footer({ className = "", ...props }: FooterProps) {
-  const year = new Date().getFullYear();
+export default function Footer({ className = "", ...props }: HTMLMotionProps<"footer">) {
   return (
     <motion.footer
-      className={`font-mono text-[9px] tracking-[0.2em] select-none ${className}`}
+      className={`absolute bottom-8 font-mono text-[9px] tracking-[0.2em] text-theme-text pointer-events-none select-none ${className}`}
       {...props}
     >
-      © {year} CHERIF BOUABDALLAH
+      © {new Date().getFullYear()} CHERIF BOUABDALLAH
     </motion.footer>
   );
 }

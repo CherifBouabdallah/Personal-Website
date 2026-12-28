@@ -1,9 +1,8 @@
 import { useEffect, useRef } from "react";
 
 /**
- * Two-tone animated Bayer-dither noise field, self-contained raw WebGL —
- * no three.js. Black ink on white paper. animate=false renders exactly one
- * static frame (reduced motion / previews).
+ * Two-tone animated Bayer-dither noise field in raw WebGL, drawn as dots.
+ * animate=false renders exactly one static frame (reduced motion).
  */
 const VERT = "attribute vec2 a; void main(){ gl_Position = vec4(a, 0.0, 1.0); }";
 
@@ -45,7 +44,6 @@ float bayer4(vec2 cell) {
 
 uniform vec3 u_ink;
 uniform vec3 u_paper;
-uniform float u_dot;
 
 void main() {
   vec2 cell = floor(gl_FragCoord.xy / u_pixel);
@@ -54,12 +52,8 @@ void main() {
   float v = fbm(uv * 3.0 + vec2(u_time * 0.06, u_time * 0.03));
   v = smoothstep(0.35, 0.75, v);
   float ink = step(bayer4(cell), v);
-  if (u_dot > 0.5) {
-    // shrink each dithered cell into a centered circle — PixelBlast's "circle" look
-    vec2 cellUv = fract(gl_FragCoord.xy / u_pixel) - 0.5;
-    float d = length(cellUv);
-    ink *= 1.0 - smoothstep(0.3, 0.38, d);
-  }
+  // shrink each cell into a centered dot
+  ink *= 1.0 - smoothstep(0.3, 0.38, length(fract(gl_FragCoord.xy / u_pixel) - 0.5));
   gl_FragColor = vec4(mix(u_paper, u_ink, ink), 1.0);
 }
 `;
@@ -75,11 +69,9 @@ interface DitherFieldProps {
   speed?: number;
   ink?: string;   // hex color of the dither dots
   paper?: string; // hex color of the field behind them
-  dot?: boolean;  // render each cell as a circle instead of a filled square (PixelBlast "circle" variant)
-  className?: string;
 }
 
-export default function DitherField({ animate = true, pixelSize = 2.5, speed = 1, ink = "#000000", paper = "#FFFFFF", dot = false, className = "" }: DitherFieldProps) {
+export default function DitherField({ animate = true, pixelSize = 2.5, speed = 1, ink = "#000000", paper = "#FFFFFF" }: DitherFieldProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -124,9 +116,8 @@ export default function DitherField({ animate = true, pixelSize = 2.5, speed = 1
     const uPixel = gl.getUniformLocation(program, "u_pixel");
     gl.uniform3fv(gl.getUniformLocation(program, "u_ink"), hexToRgb(ink));
     gl.uniform3fv(gl.getUniformLocation(program, "u_paper"), hexToRgb(paper));
-    gl.uniform1f(gl.getUniformLocation(program, "u_dot"), dot ? 1 : 0);
 
-    // ponytail: cap DPR at 1.5 — dither cells are chunky by design, retina density is wasted GPU work
+    // Cap DPR at 1.5 — dither cells are chunky by design, retina density is wasted GPU work
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const resize = () => {
       const w = canvas.clientWidth; const h = canvas.clientHeight;
@@ -149,7 +140,7 @@ export default function DitherField({ animate = true, pixelSize = 2.5, speed = 1
 
     const loop = () => {
       draw();
-      // ponytail: 30fps cap via setTimeout+rAF; it's a texture, not a game
+      // 30fps cap via setTimeout+rAF; it's a texture, not a game
       timer = window.setTimeout(() => { raf = requestAnimationFrame(loop); }, 1000 / 30);
     };
     const syncLoop = () => {
@@ -180,7 +171,7 @@ export default function DitherField({ animate = true, pixelSize = 2.5, speed = 1
       if (vs) gl.deleteShader(vs);
       if (fs) gl.deleteShader(fs);
     };
-  }, [animate, pixelSize, speed, ink, paper, dot]);
+  }, [animate, pixelSize, speed, ink, paper]);
 
-  return <canvas ref={canvasRef} aria-hidden className={`block h-full w-full ${className}`} />;
+  return <canvas ref={canvasRef} aria-hidden className="block h-full w-full" />;
 }

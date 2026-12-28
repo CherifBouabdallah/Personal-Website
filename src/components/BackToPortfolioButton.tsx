@@ -1,18 +1,21 @@
 import { Minimize2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { useLanguage } from "../lib/language";
 
-// Matches the Portfolio preview modal's floating button chrome exactly, so
-// leaving the modal for the full page (via "open full page") and landing
-// directly on the route both offer the same way back.
+/** The way out of a full-page project. Bottom corner: the top belongs to each demo's own header. */
 export default function BackToPortfolioButton() {
-  const navigate = useNavigate();
+  const { t } = useLanguage();
+  const label = `← ${t.nav.portfolio}`;
   return (
-    <button
-      onClick={() => navigate("/portfolio")}
-      className="fixed top-6 left-6 z-[200] w-10 h-10 rounded-full bg-black/60 border border-white/10 hover:bg-white/10 hover:border-white/30 text-white flex items-center justify-center cursor-pointer transition-all duration-300 shadow-md"
-      title="Back to portfolio"
-    >
-      <Minimize2 size={14} />
-    </button>
+    <nav aria-label={label}>
+      <Link
+        to="/portfolio"
+        aria-label={label}
+        title={label}
+        className="fixed bottom-6 left-6 z-[200] flex h-11 w-11 items-center justify-center rounded-full border border-white/20 bg-black/75 text-white shadow-md transition-colors duration-300 hover:border-white/50 hover:bg-black focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+      >
+        <Minimize2 size={14} aria-hidden />
+      </Link>
+    </nav>
   );
 }
