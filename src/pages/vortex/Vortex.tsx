@@ -186,7 +186,7 @@ export default function Vortex({ isPreview = false }: ProjectPageProps) {
   const [locked, setLocked] = useState(!isPreview);
 
   return (
-    <main className="vortex-font-sans relative flex min-h-screen w-full flex-col items-center overflow-x-clip bg-[#141212] pb-24 text-[#FDFBF7]">
+    <main data-morph={isPreview ? undefined : ""} className="vortex-font-sans relative flex min-h-screen w-full flex-col items-center overflow-x-clip bg-[#141212] pb-24 text-[#FDFBF7]">
       {!isPreview && <BackToPortfolioButton />}
       <Header isPreview={isPreview} />
 

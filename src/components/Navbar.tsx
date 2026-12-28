@@ -76,7 +76,7 @@ export default function Navbar({ activeSection }: { activeSection: SectionId | n
             to={path}
             aria-current={active ? "page" : undefined}
             data-text={label}
-            className={`bold-stable inline-flex flex-col items-center py-1.5 ${active ? "font-bold" : "opacity-65 hover:opacity-100"}`}
+            className={`bold-stable inline-flex flex-col items-center py-1.5 ${active ? "font-bold" : "opacity-80 hover:opacity-100"}`}
           >
             {label}
           </Link>

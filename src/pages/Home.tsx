@@ -1,4 +1,4 @@
-import { useRef, type ComponentType, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { Link, useNavigate } from "react-router-dom";
 import CharRise from "../components/CharRise";
@@ -16,6 +16,8 @@ import {
   ScalaIcon,
   VerilogIcon,
 } from "../components/icons";
+import { lightAt } from "../canopy/sun";
+import { lausanneTime, siteTime } from "../canopy/time";
 import { useLanguage } from "../lib/language";
 import { useMotionPrefs } from "../lib/motion";
 
@@ -81,7 +83,7 @@ function ScrollInvite({ label }: { label: string }) {
     <motion.div
       aria-hidden
       style={{ opacity, y }}
-      className="pointer-events-none absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 flex-col items-center gap-2"
+      className="pointer-events-none absolute bottom-8 left-1/2 z-20 flex -translate-x-1/2 flex-col items-center gap-2"
     >
       <span className="font-mono text-[10px] tracking-[0.3em] text-theme-text/65 uppercase sm:text-[11px]">{label}</span>
       <div className="relative h-[22px] w-[1.5px] overflow-hidden bg-theme-text/20">
@@ -95,11 +97,37 @@ function ScrollInvite({ label }: { label: string }) {
   );
 }
 
+/** "Lausanne 16:42 · low sun": says out loud what the light on the page is doing. */
+function LightCaption() {
+  const { t } = useLanguage();
+  const [now, setNow] = useState(siteTime);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(siteTime()), 10_000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return (
+    <p title={t.light.note} className="font-mono text-[9px] tracking-[0.25em] text-theme-text/75 uppercase">
+      <span className="sr-only">{t.light.note}. </span>
+      Lausanne {lausanneTime(now)} · {t.light[lightAt(now).name]}
+    </p>
+  );
+}
+
 const SIDE_HEADING = "mb-6 font-mono text-[11px] tracking-[0.3em] text-theme-text/65 uppercase";
 
 export default function Home() {
   const { lang, t } = useLanguage();
   const navigate = useNavigate();
+  const { reduced } = useMotionPrefs();
+  const sectionRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end start"] });
+  // Leaving: the page falls behind while the paper slides over it.
+  const titleY = useTransform(scrollYProgress, [0, 1], ["0vh", "34vh"]);
+  const bodyY = useTransform(scrollYProgress, [0, 1], ["0vh", "16vh"]);
+  // Ranges must span the whole 0-1: the browser runs these itself, and invents the missing ends.
+  const bodyOpacity = useTransform(scrollYProgress, [0, 0.15, 0.7, 1], [1, 1, 0, 0]);
   const taps = useRef(0);
 
   // The way into /secret101: ten taps on Photoshop, on a phone, in French.
@@ -112,16 +140,23 @@ export default function Home() {
   return (
     <section
       id="home"
+      ref={sectionRef}
       className="relative flex min-h-screen w-full flex-col overflow-hidden px-6 pt-24 pb-24 text-theme-text selection:bg-theme-text selection:text-theme-bg md:px-16 md:pt-32 md:pb-16 lg:px-24 xl:px-32"
     >
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center">
-        <h1 className="mb-14 w-full text-center font-maghfirea text-[clamp(2.4rem,11vw,150px)] leading-[0.92] tracking-[-0.02em] md:mb-20">
+      <div className="mx-auto flex w-full max-w-[1700px] flex-1 flex-col justify-center">
+        <motion.h1 style={reduced ? undefined : { y: titleY }} className="mb-14 w-full text-center font-maghfirea text-[clamp(2.4rem,10.4vw,230px)] leading-[0.92] tracking-[-0.02em] md:mb-20">
           <CharRise text="Cherif Bouabdallah" />
-        </h1>
+        </motion.h1>
 
-        <div className="grid grid-cols-1 gap-y-14 border-t border-theme-text/10 pt-10 md:grid-cols-12 md:gap-x-14">
+        <motion.div
+          style={reduced ? undefined : { y: bodyY, opacity: bodyOpacity }}
+          className="relative z-20 grid grid-cols-1 gap-y-14 border-t border-theme-text/10 pt-10 md:grid-cols-12 md:gap-x-14"
+        >
           <div className="flex flex-col gap-10 md:col-span-7 md:border-r md:border-theme-text/10 md:pr-14">
-            <LanguageSwitcher />
+            <div className="flex items-start justify-between gap-6">
+              <LanguageSwitcher />
+              <LightCaption />
+            </div>
             <WordReveal
               text={t.monologue}
               delay={0.05}
@@ -167,7 +202,7 @@ export default function Home() {
               <GatewayLink to="/portfolio">{t.nav.portfolio}</GatewayLink>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       <ScrollInvite label={t.scroll} />

@@ -8,7 +8,7 @@ import type { ProjectPageProps } from "../data/projects";
  */
 export default function CampusDrop({ isPreview = false }: ProjectPageProps) {
   return (
-    <main className={`${isPreview ? "absolute" : "fixed"} inset-0 bg-[#1B1517]`}>
+    <main data-morph={isPreview ? undefined : ""} className={`${isPreview ? "absolute" : "fixed"} inset-0 bg-[#1B1517]`}>
       {!isPreview && <BackToPortfolioButton />}
       <iframe
         src="https://runmigrow.vercel.app/"

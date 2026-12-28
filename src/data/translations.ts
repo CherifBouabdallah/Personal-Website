@@ -12,14 +12,16 @@ export interface Translation {
   riscV: string;
   webDesign: string;
   scroll: string;
+  /** Names of the light in Lausanne, by height of the sun. */
+  light: { note: string; night: string; dawn: string; golden: string; day: string; dusk: string };
 
   portfolioIntro: string;
-  contents: string;
   openProject: string;
   openFullPage: string;
   close: string;
   categories: { product: string; webDesign: string; creativeTech: string; gastronomy: string };
 
+  writeEmail: string;
   copyAddress: string;
   copyLink: string;
   copied: string;
@@ -46,9 +48,16 @@ export const TRANSLATIONS: Record<Language, Translation> = {
     riscV: "Risc-V Assembly",
     webDesign: "Creative Web Design",
     scroll: "Scroll",
+    light: {
+      note: "The light on this page follows the sun in Lausanne",
+      night: "moonlight",
+      dawn: "first light",
+      golden: "low sun",
+      day: "daylight",
+      dusk: "dusk",
+    },
 
     portfolioIntro: "My personal projects along with client issued ones, mainly websites and school projects.",
-    contents: "Contents",
     openProject: "Open project",
     openFullPage: "Open full page",
     close: "Close preview",
@@ -59,7 +68,8 @@ export const TRANSLATIONS: Record<Language, Translation> = {
       gastronomy: "Gastronomy & Brand",
     },
 
-    copyAddress: "Copy address",
+    writeEmail: "Write",
+    copyAddress: "Copy",
     copyLink: "Copy link",
     copied: "Copied!",
     copyFailed: "Select it above",
@@ -82,10 +92,17 @@ export const TRANSLATIONS: Record<Language, Translation> = {
     riscV: "Assembleur Risc-V",
     webDesign: "Design Web Créatif",
     scroll: "Défiler",
+    light: {
+      note: "La lumière de cette page suit le soleil à Lausanne",
+      night: "clair de lune",
+      dawn: "aube",
+      golden: "soleil bas",
+      day: "plein jour",
+      dusk: "crépuscule",
+    },
 
     portfolioIntro:
       "Mes projets personnels ainsi que des projets clients, principalement des sites web et des projets universitaires.",
-    contents: "Sommaire",
     openProject: "Ouvrir le projet",
     openFullPage: "Ouvrir en pleine page",
     close: "Fermer l'aperçu",
@@ -96,7 +113,8 @@ export const TRANSLATIONS: Record<Language, Translation> = {
       gastronomy: "Gastronomie & Image",
     },
 
-    copyAddress: "Copier l'adresse",
+    writeEmail: "Écrire",
+    copyAddress: "Copier",
     copyLink: "Copier le lien",
     copied: "Copié !",
     copyFailed: "Sélectionnez-le",

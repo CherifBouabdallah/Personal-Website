@@ -107,6 +107,11 @@ The system relies on tonal layering and complex glass highlight matrices rather 
 ### Named Rules
 **The Ambient Response Rule.** Card surfaces are flat and flush at rest. Shadows, deep blurs, and hover scale transforms appear only in response to direct user interaction.
 
+### The Canopy
+The page lies under a tree. Sunlight comes through moving branches and their shadows fall across the headlines and the paper; the light has the color and angle of the sun in Lausanne at that moment, and at night it's moonlight with fireflies. It stays put while the page slides beneath it.
+
+**The Under-the-Tree Rule.** Shadows fall on surfaces and display type, never on text people read. The light brightens the green, it never replaces it. No second ambient effect on these pages: the canopy is the one.
+
 ## 5. Components
 
 ### Buttons

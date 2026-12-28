@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ComponentType } from "react";
 import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "framer-motion";
 import Footer from "../components/Footer";
+import Magnetic from "../components/Magnetic";
 import SplitLine from "../components/SplitLine";
 import { EmailIcon, GithubIcon, LinkedinIcon } from "../components/icons";
 import { useLanguage } from "../lib/language";
@@ -13,12 +14,12 @@ interface Channel {
   display: string;
   /** What the copy button copies. */
   value: string;
-  url?: string;
+  url: string;
 }
 
 const CHANNELS: Channel[] = [
   { name: "GitHub", Icon: GithubIcon, display: "github.com/CherifBouabdallah", value: "https://github.com/CherifBouabdallah", url: "https://github.com/CherifBouabdallah" },
-  { name: "Email", Icon: EmailIcon, display: "chrif.bouabdallah@gmail.com", value: "chrif.bouabdallah@gmail.com" },
+  { name: "Email", Icon: EmailIcon, display: "chrif.bouabdallah@gmail.com", value: "chrif.bouabdallah@gmail.com", url: "mailto:chrif.bouabdallah@gmail.com" },
   { name: "LinkedIn", Icon: LinkedinIcon, display: "linkedin.com/in/cherif-bouabdallah", value: "https://www.linkedin.com/in/cherif-bouabdallah/", url: "https://www.linkedin.com/in/cherif-bouabdallah/" },
 ];
 
@@ -56,10 +57,12 @@ function ChannelButton({ channel, open, onToggle }: { channel: Channel; open: bo
   const { transition } = useMotionPrefs();
   const cardId = useId();
   const { name, Icon, display, value, url } = channel;
+  const isEmail = url.startsWith("mailto:");
 
   return (
     // On phones the card centers on the whole row; next to an icon it would run off the screen.
     <div className="md:relative">
+      <Magnetic>
       <button
         type="button"
         aria-expanded={open}
@@ -74,10 +77,11 @@ function ChannelButton({ channel, open, onToggle }: { channel: Channel; open: bo
         >
           <Icon className="h-5 w-5 md:h-6 md:w-6" />
         </span>
-        <span className="mt-4 font-mono text-[9px] tracking-[0.25em] text-theme-text/65 uppercase transition-colors duration-300 group-hover:text-theme-text md:text-[10px]">
+        <span className="mt-4 font-mono text-[9px] tracking-[0.25em] text-theme-text/80 uppercase transition-colors duration-300 group-hover:text-theme-text md:text-[10px]">
           {name}
         </span>
       </button>
+      </Magnetic>
 
       <AnimatePresence>
         {open && (
@@ -94,17 +98,15 @@ function ChannelButton({ channel, open, onToggle }: { channel: Channel; open: bo
           >
             <span className="font-mono text-[11px] font-bold tracking-wide text-theme-text/90 select-all">{display}</span>
             <div className="flex w-full gap-2">
-              <CopyButton value={value} label={url ? t.copyLink : t.copyAddress} />
-              {url && (
-                <a
-                  href={url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${CARD_BUTTON} border border-theme-text/20 bg-theme-text/10 text-theme-text hover:bg-theme-text/20`}
-                >
-                  {t.visit}
-                </a>
-              )}
+              <CopyButton value={value} label={isEmail ? t.copyAddress : t.copyLink} />
+              <a
+                href={url}
+                target={isEmail ? undefined : "_blank"}
+                rel="noopener noreferrer"
+                className={`${CARD_BUTTON} border border-theme-text/20 bg-theme-text/10 text-theme-text hover:bg-theme-text/20`}
+              >
+                {isEmail ? t.writeEmail : t.visit}
+              </a>
             </div>
           </motion.div>
         )}
@@ -145,11 +147,11 @@ export default function Contact() {
       ref={sectionRef}
       className="relative flex min-h-screen w-full flex-col items-center justify-center overflow-hidden px-6 pt-40 pb-24 text-theme-text selection:bg-theme-text selection:text-theme-bg md:pt-56 md:pb-32"
     >
-      <h2 className="mb-16 text-center font-maghfirea text-[clamp(2.6rem,9vw,140px)] leading-[0.95] md:mb-24">
+      <h2 className="mb-16 text-center font-maghfirea text-[clamp(4.5rem,17vw,300px)] leading-[0.9] md:mb-24">
         <SplitLine text={t.nav.contact} />
       </h2>
 
-      <div ref={channelsRef} className="relative flex justify-center gap-8 border-t border-theme-text/10 pt-14 sm:gap-10 md:gap-16">
+      <div ref={channelsRef} className="relative z-20 flex justify-center gap-8 border-t border-theme-text/10 pt-14 sm:gap-10 md:gap-16">
         {CHANNELS.map((channel) => (
           <ChannelButton
             key={channel.name}

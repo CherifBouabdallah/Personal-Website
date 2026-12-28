@@ -1,12 +1,12 @@
 import { Suspense, useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Maximize2 } from "lucide-react";
-import { Link } from "react-router-dom";
 import type { Project } from "../data/projects";
 import { useLanguage } from "../lib/language";
 import { SPRING_MORPH, useMotionPrefs } from "../lib/motion";
 import { lockScroll } from "../lib/scroll";
+import { isPlainClick, useMorphNavigate } from "../lib/viewTransition";
 
 /** Show the page by then even if the morph never reports that it finished. */
 const MORPH_TIMEOUT_MS = 850;
@@ -27,6 +27,7 @@ function AfterMorph({ morphed, children }: { morphed: boolean; children: ReactNo
 export default function ProjectModal({ project, onClose }: { project: Project; onClose: () => void }) {
   const { t } = useLanguage();
   const { transition } = useMotionPrefs();
+  const morphTo = useMorphNavigate();
   const [morphed, setMorphed] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const { Page } = project;
@@ -72,9 +73,16 @@ export default function ProjectModal({ project, onClose }: { project: Project; o
         <button ref={closeRef} type="button" onClick={onClose} aria-label={t.close} title={`${t.close} (Esc)`} className={`${BUTTON} right-0`}>
           ESC
         </button>
-        <Link to={project.path} aria-label={t.openFullPage} title={t.openFullPage} className={`${BUTTON} left-0`}>
+        <a
+          href={project.path}
+          onClick={(e) => {
+            if (!isPlainClick(e)) return;
+            e.preventDefault();
+            morphTo(project.path);
+          }}
+          aria-label={t.openFullPage} title={t.openFullPage} className={`${BUTTON} left-0`}>
           <Maximize2 size={14} aria-hidden />
-        </Link>
+        </a>
 
         <motion.div
           layoutId={project.id}
@@ -83,10 +91,23 @@ export default function ProjectModal({ project, onClose }: { project: Project; o
           className="no-scrollbar relative h-full w-full overflow-y-auto border border-white/10"
           style={{ borderRadius: 24, backgroundColor: project.background }}
           data-lenis-prevent
+          data-morph
         >
           <AfterMorph morphed={morphed}>
             <Page isPreview />
           </AfterMorph>
+          {/* What grows is the screenshot that was clicked; the live page fades in under it. */}
+          <AnimatePresence>
+            {!morphed && (
+              <motion.img
+                src={project.poster}
+                alt=""
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.45, delay: 0.15 }}
+                className="pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+              />
+            )}
+          </AnimatePresence>
         </motion.div>
       </div>
     </motion.div>,

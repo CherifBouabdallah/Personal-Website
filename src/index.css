@@ -68,6 +68,26 @@ body {
   }
 }
 
+/* Opening a project full-page, and coming back (lib/viewTransition.ts). */
+[data-morph] {
+  view-transition-name: project;
+}
+::view-transition-group(project) {
+  animation-duration: 0.7s;
+  animation-timing-function: cubic-bezier(0.76, 0, 0.24, 1);
+  overflow: clip;
+}
+::view-transition-old(project),
+::view-transition-new(project) {
+  height: auto;
+  width: 100%;
+  animation-duration: 0.22s; /* swap early, so the two never read as a double exposure */
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.5s;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

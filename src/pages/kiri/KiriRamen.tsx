@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject, type SyntheticEvent } from "react";
-import { AnimatePresence, motion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from "framer-motion";
 import { ArrowRight, ChevronLeft, ChevronRight } from "lucide-react";
 import BackToPortfolioButton from "../../components/BackToPortfolioButton";
 import type { ProjectPageProps } from "../../data/projects";
@@ -7,6 +7,7 @@ import { KIRI_FONTS, useRouteFonts } from "../../hooks/useRouteFonts";
 import { EASE_ENTER, useMotionPrefs } from "../../lib/motion";
 import Menu from "./Menu";
 import Reservation from "./Reservation";
+import Steam from "./Steam";
 import { INGREDIENTS, TESTIMONIALS } from "./data";
 import "./kiri.css";
 
@@ -104,6 +105,7 @@ function Hero({ isPreview }: { isPreview: boolean }) {
                 fetchPriority={isPreview ? undefined : "high"}
                 className="h-full w-full object-cover transition-transform duration-[1.5s] ease-out group-hover:scale-105"
               />
+              <Steam />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
               <figcaption className="absolute inset-x-6 bottom-6 flex items-end justify-between">
                 <div>
@@ -120,7 +122,34 @@ function Hero({ isPreview }: { isPreview: boolean }) {
   );
 }
 
-function Philosophy() {
+const PHILOSOPHY =
+  "Our counter operates as a sanctuary. As steam rises, conversation fades. We cook in mist, and we serve in absolute silence so that each ingredient can be fully tasted without the noise of the digital world.";
+
+function ScrubbedWord({ children, progress, range }: { children: string; progress: MotionValue<number>; range: [number, number] }) {
+  const opacity = useTransform(progress, [0, ...range, 1], [0.14, 0.14, 1, 1]);
+  return <motion.span style={{ opacity }}>{children} </motion.span>;
+}
+
+/** The words come out of the mist one by one as the page scrolls. */
+function ScrubbedText({ text, still, className }: { text: string; still: boolean; className: string }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start 88%", "end 48%"] });
+  if (still) return <p ref={ref} className={className}>{text}</p>;
+
+  const words = text.split(" ");
+  return (
+    <p ref={ref} className={className}>
+      {words.map((word, i) => (
+        <ScrubbedWord key={i} progress={scrollYProgress} range={[(i + 1) / (words.length + 7), (i + 6) / (words.length + 7)]}>
+          {word}
+        </ScrubbedWord>
+      ))}
+    </p>
+  );
+}
+
+function Philosophy({ isPreview }: { isPreview: boolean }) {
+  const { reduced } = useMotionPrefs();
   return (
     <section className="relative overflow-hidden border-t border-white/5 bg-[#0d0d0d] px-6 py-32 md:px-16 md:py-48 lg:px-24">
       <img
@@ -134,10 +163,11 @@ function Philosophy() {
       />
       <div className="relative mx-auto w-full max-w-[1440px]">
         <h2 className="font-mono text-[9px] tracking-[0.3em] text-kiri-accent uppercase">The sound of steam</h2>
-        <p className="mt-12 max-w-5xl font-cabinet text-3xl leading-[1.15] tracking-tight md:text-5xl lg:text-6xl">
-          Our counter operates as a sanctuary. As steam rises, conversation fades. We cook in mist, and we serve in
-          absolute silence so that each ingredient can be fully tasted without the noise of the digital world.
-        </p>
+        <ScrubbedText
+          text={PHILOSOPHY}
+          still={isPreview || reduced}
+          className="mt-12 max-w-5xl font-cabinet text-3xl leading-[1.15] tracking-tight md:text-5xl lg:text-6xl"
+        />
         <div className="mt-24 flex flex-wrap items-center gap-6 font-mono">
           <span className="text-[10px] tracking-wider text-kiri-muted">CO-FOUNDER KENSHIN & HEIRLOOM GRAINS</span>
           <span aria-hidden className="h-6 w-px bg-white/10" />
@@ -226,7 +256,7 @@ export default function KiriRamen({ isPreview = false }: ProjectPageProps) {
   useRouteFonts(KIRI_FONTS);
 
   return (
-    <main className="relative min-h-[100dvh] w-full overflow-x-clip bg-[#121212] text-kiri-paper selection:bg-kiri-clay selection:text-kiri-paper">
+    <main data-morph={isPreview ? undefined : ""} className="relative min-h-[100dvh] w-full overflow-x-clip bg-[#121212] text-kiri-paper selection:bg-kiri-clay selection:text-kiri-paper">
       {/* Film grain, on its own layer so the noise filter is drawn once and not on every paint. */}
       <div aria-hidden className={`kiri-grain ${isPreview ? "absolute" : "fixed"} pointer-events-none inset-0 z-50`} />
 
@@ -250,7 +280,7 @@ export default function KiriRamen({ isPreview = false }: ProjectPageProps) {
 
       <Hero isPreview={isPreview} />
       <Menu />
-      <Philosophy />
+      <Philosophy isPreview={isPreview} />
       <Marquee />
       <Testimonials />
       <Reservation />

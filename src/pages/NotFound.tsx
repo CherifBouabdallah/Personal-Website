@@ -11,6 +11,7 @@ function Rise({ delay, children }: { delay: number; children: ReactNode }) {
   const { reduced } = useMotionPrefs();
   return (
     <motion.div
+      className="relative z-20"
       initial={reduced ? false : { opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 1, ease: EASE_ENTER, delay }}
@@ -31,7 +32,7 @@ export default function NotFound() {
         <CharRise text="404" distance={150} stagger={0.08} />
       </h1>
 
-      <div className="max-w-md space-y-4">
+      <div className="relative z-20 max-w-md space-y-4">
         <Rise delay={0.3}>
           <p className="font-serif text-2xl text-theme-muted italic md:text-3xl">{t.notFound}</p>
         </Rise>

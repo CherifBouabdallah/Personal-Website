@@ -30,15 +30,19 @@ Cherif Bouabdallah's personal website: a premium, editorial-styled showcase and 
   - `src/App.tsx` — shell: preloader, navbar, routes. No global state here.
   - `src/data/` — `routes.ts` (every URL + its title/description/social image), `sections.ts` (Home/Portfolio/Contact), `projects.ts` (portfolio entries + their lazy pages), `translations.ts` (en/fr copy; TypeScript fails if one language misses a key)
   - `src/lib/` — `language.tsx` (`useLanguage()` → `{ lang, setLang, t }`), `scroll.ts` (the only file that touches Lenis), `motion.ts` (easings, springs, `useMotionPrefs()`), `lazyPage.ts` (`React.lazy` + `preload()`)
+  - `src/canopy/` — the light over the main page and the 404: `sun.ts` (where the sun is over Lausanne → color, strength), `branches.ts` (the tree), `renderer.ts` (two WebGL2 passes), `Canopy.tsx` (wind, cursor, frame-rate fallback). `?light=18.5` in the address shows the site at 18:30.
   - `src/hooks/` — `usePageMeta.ts`, `useRouteFonts.ts` (per-page webfonts; returns true once usable)
   - `src/components/` — shared UI. Text reveals: `SplitLine` (words drop in), `CharRise` (characters rise), `WordReveal` (paragraphs)
   - `src/pages/` — `MainPage.tsx` composes `Home`, `Portfolio`, `Contact`. Demo projects have a folder each: `vortex/`, `olympus/` (route `/soccer-team`), `kiri/` (route `/noodle-place`). `CampusDrop.tsx` frames the live site.
   - `public/m/` — client mockups, written and pushed by a script on the home server. **Never edit or delete by hand**; `robots.txt` must keep `Disallow: /m/`.
 - **Architecture notes worth knowing before editing:**
+  - **Layers under the canopy:** it's a fixed transparent canvas at `z-10`. Section backgrounds and big headlines stay below it (that's how leaves fall on them); anything people read or click goes in a `relative z-20` block. A new cream section needs its bounds passed to the shader like `#portfolio`'s.
+  - **Scroll-linked `useTransform` ranges must run from 0 to 1.** The browser runs opacity and clip-path itself and invents missing ends: `[0.2, 0.7] → [1, 0]` fades back in after 0.7.
+  - **`data-morph`** marks the element that grows into the next page (`lib/viewTransition.ts`). At most one per page may have it.
   - **The URL is the source of truth for sections.** Links and back/forward scroll to the section; scrolling replaces the URL (`MainPage.tsx`). Use `<Link>`, never `history.pushState`.
   - **One HTML file per route.** The `routeHtml` plugin in `vite.config.ts` writes `dist/<route>.html` with that route's tags, plus `404.html`. **A new route goes in three places:** `src/data/routes.ts`, the list in `vercel.json`, the list in `nginx-default.conf`. There is deliberately no catch-all rewrite: a missing file must be a real 404, otherwise a missing `/assets/*.js` returns HTML that browsers cache for a year.
   - **Project pages render twice:** full page at their route, and in the portfolio modal with `isPreview`, where they scroll inside a box. `fixed` elements and window-scroll effects need the `isPreview` branch.
-  - **Card → modal morph** is a shared `layoutId`. The thumbnail must be mounted before the modal opens, or the modal ends up invisible (see the comment in `Portfolio.tsx`).
+  - **Card → modal morph** is a shared `layoutId`. The thumbnail must be mounted before the modal opens, or the modal ends up invisible (see the comment there).
   - **Preloader** only waits for the display font, 1.5 s at most. Don't add images to it.
   - **Fontshare** returns only the first family of a request: one family per URL.
   - `DISABLE_HMR=true` disables HMR and file watching (used by agents to prevent flicker); don't remove.

@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useLayoutEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Route, Routes, useLocation } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
@@ -9,6 +9,7 @@ import Preloader from "./components/Preloader";
 import { PROJECTS } from "./data/projects";
 import { metaFor, normalizePath, NOT_FOUND_META } from "./data/routes";
 import { SECTIONS, sectionForPath } from "./data/sections";
+import { useNavbarVisible } from "./hooks/useNavbarVisible";
 import { usePageMeta } from "./hooks/usePageMeta";
 import { lazyPage } from "./lib/lazyPage";
 import { EASE_ENTER } from "./lib/motion";
@@ -16,6 +17,7 @@ import { scrollToTop, useSmoothScroll } from "./lib/scroll";
 import MainPage from "./pages/MainPage";
 
 const NotFound = lazyPage(() => import("./pages/NotFound"));
+const Canopy = lazy(() => import("./canopy/Canopy"));
 const Secret101 = lazyPage(() => import("./pages/Secret101"));
 
 export default function App() {
@@ -26,6 +28,8 @@ export default function App() {
   const section = sectionForPath(path);
   const showNavbar = section !== null || metaFor(path) === NOT_FOUND_META;
 
+  const navbarVisible = useNavbarVisible();
+
   usePageMeta(path);
   useSmoothScroll(ready);
 
@@ -35,7 +39,7 @@ export default function App() {
   }, [path, section]);
 
   return (
-    <div className="relative min-h-screen bg-theme-bg">
+    <div className="relative isolate min-h-screen bg-theme-bg">
       <AnimatePresence>{!ready && <Preloader key="preloader" onDone={handleReady} />}</AnimatePresence>
 
       {ready && (
@@ -45,15 +49,21 @@ export default function App() {
               <motion.header
                 key="navbar"
                 initial={{ opacity: 0, y: -15 }}
-                animate={{ opacity: 1, y: 0 }}
+                animate={navbarVisible ? { opacity: 1, y: 0 } : { opacity: 0, y: -40 }}
                 exit={{ opacity: 0, y: -15 }}
                 transition={{ duration: 0.5, ease: EASE_ENTER }}
-                className="pointer-events-none fixed inset-x-0 top-6 z-50 flex justify-center md:top-8"
+                className={`pointer-events-none fixed inset-x-0 top-6 z-50 flex justify-center focus-within:!transform-none focus-within:!opacity-100 md:top-8 ${navbarVisible ? "" : "[&_nav]:pointer-events-none"}`}
               >
                 <Navbar activeSection={section} />
               </motion.header>
             )}
           </AnimatePresence>
+
+          {showNavbar && (
+            <Suspense fallback={null}>
+              <Canopy />
+            </Suspense>
+          )}
 
           <Suspense fallback={null}>
             <Routes>

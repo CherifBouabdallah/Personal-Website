@@ -1,11 +1,11 @@
 import { motion, type Variants } from "framer-motion";
 import { useEffect, useRef, useState, type CSSProperties, type SyntheticEvent } from "react";
 import BackToPortfolioButton from "../../components/BackToPortfolioButton";
-import DitherField from "../../components/DitherField";
 import SplitLine from "../../components/SplitLine";
 import type { ProjectPageProps } from "../../data/projects";
 import { OLYMPUS_FONTS, useRouteFonts } from "../../hooks/useRouteFonts";
 import { EASE_ENTER, useMotionPrefs } from "../../lib/motion";
+import DitherField from "./DitherField";
 import { useFeaturedPin, useMarquee, useRuleDraw, useScrollFx } from "./scrollEffects";
 
 // ---------------------------------------------------------------- tokens
@@ -194,6 +194,7 @@ export default function Olympus({ isPreview = false }: ProjectPageProps) {
   return (
     <div
       ref={rootRef}
+      data-morph={isPreview ? undefined : ""}
       className="relative w-full min-h-screen overflow-x-hidden bg-[#F4EFE4] text-[#0D0C0A] selection:bg-[#A07C3E] selection:text-[#F4EFE4]"
       style={{ fontFamily: "'Source Serif 4', Georgia, serif" }}
     >
