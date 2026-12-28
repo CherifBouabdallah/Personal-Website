@@ -1,9 +1,7 @@
 {
   "rewrites": [
-    {
-      "source": "/(portfolio|contact|campusdrop|soccer-team|vortex|noodle-place|secret101)/?",
-      "destination": "/$1.html"
-    }
+    { "source": "/:page(portfolio|contact|campusdrop|soccer-team|vortex|noodle-place|secret101)", "destination": "/:page.html" },
+    { "source": "/:page(portfolio|contact|campusdrop|soccer-team|vortex|noodle-place|secret101)/", "destination": "/:page.html" }
   ],
   "headers": [
     {
