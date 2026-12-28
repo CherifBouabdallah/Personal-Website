@@ -1,3 +1,4 @@
+import { COLUMNS, ROWS } from "./air";
 import { FLOATS_PER_MARK, growBranches } from "./branches";
 import type { Light } from "./sun";
 
@@ -20,7 +21,7 @@ uniform float u_aspect;
 uniform float u_wind;    // wind clock: runs faster in a gust
 uniform float u_gust;
 uniform float u_rise;    // 0 -> 1 as the page opens
-uniform vec3 u_pointer;  // xy, energy
+uniform sampler2D u_air; // how far the cursor has bent things, per place
 uniform float u_pixel;
 
 out vec2 v_at;
@@ -35,14 +36,13 @@ void main() {
   float bend = sway * along * (0.035 + 0.07 * u_gust) + (1.0 - u_rise) * along * 0.3;
   vec2 base = a_place.xy + turn(bend) * a_place.zw;
 
-  // The pointer passes like a hand through the leaves.
-  vec2 away = base - u_pointer.xy;
-  float touch = exp(-dot(away, away) / 0.028) * u_pointer.z;
-  base += away / (length(away) + 0.03) * touch * 0.055 * (0.3 + along);
-
+  // Boughs give a little, leaves turn: only the push across a leaf can turn it.
+  vec2 air = textureLod(u_air, vec2(base.x / u_aspect, base.y), 0.0).xy;
+  base += air * 0.11 * (0.25 + along);
   float flutter = sin(u_wind * 1.9 + a_nature.y) * (0.05 + 0.2 * u_gust);
-  float side = away.x > 0.0 ? 1.0 : -1.0;
-  float angle = a_shape.x + bend + (1.0 - a_stem) * (flutter + touch * side * 0.7);
+  float angle = a_shape.x + bend + (1.0 - a_stem) * flutter;
+  float across = dot(air, vec2(-sin(angle), cos(angle)));
+  angle += across * (a_stem > 0.5 ? 0.25 : 2.2 + 0.5 * sin(a_nature.y));
 
   float soft = max(a_nature.z, u_pixel * 1.4);
   vec2 half_size = vec2(a_shape.y, a_shape.z) * 0.5;
@@ -162,6 +162,7 @@ export interface Frame {
   gust: number;
   rise: number;
   pointer: { x: number; y: number; energy: number };
+  air: Float32Array;
   paper: { top: number; bottom: number };
   light: Light;
 }
@@ -200,6 +201,12 @@ export function createRenderer(canvas: HTMLCanvasElement): CanopyRenderer | null
     offset += size * 4;
   });
 
+  const airTexture = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, airTexture);
+  for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) {
+    gl.texParameteri(gl.TEXTURE_2D, key, value);
+  }
+
   const texture = gl.createTexture();
   const target = gl.createFramebuffer();
   let count = 0;
@@ -227,7 +234,9 @@ export function createRenderer(canvas: HTMLCanvasElement): CanopyRenderer | null
       gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
     },
 
-    draw({ time, wind, gust, rise, pointer, paper, light: sun }) {
+    draw({ time, wind, gust, rise, pointer, air, paper, light: sun }) {
+      gl.bindTexture(gl.TEXTURE_2D, airTexture);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RG16F, COLUMNS, ROWS, 0, gl.RG, gl.FLOAT, air);
       gl.bindFramebuffer(gl.FRAMEBUFFER, target);
       gl.viewport(0, 0, shadowWidth, SHADOW_HEIGHT);
       gl.clearColor(0, 0, 0, 0);
@@ -238,12 +247,12 @@ export function createRenderer(canvas: HTMLCanvasElement): CanopyRenderer | null
       gl.uniform1f(leaves.uniform("u_gust"), gust);
       gl.uniform1f(leaves.uniform("u_rise"), rise);
       gl.uniform1f(leaves.uniform("u_pixel"), 1 / SHADOW_HEIGHT);
-      gl.uniform3f(leaves.uniform("u_pointer"), pointer.x, pointer.y, pointer.energy);
       // Overlapping shadows merge instead of adding up.
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_COLOR);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
 
+      gl.bindTexture(gl.TEXTURE_2D, texture);
       gl.disable(gl.BLEND);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.viewport(0, 0, canvas.width, canvas.height);

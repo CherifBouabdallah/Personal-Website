@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useMotionPrefs } from "../lib/motion";
+import { createAir } from "./air";
 import { createRenderer } from "./renderer";
 import { lightAt } from "./sun";
 import { siteTime } from "./time";
@@ -40,6 +41,7 @@ export default function Canopy() {
     let density = 0;
     let slowness = 0;
     let light = lightAt(siteTime());
+    const air = createAir();
     const pointer = { x: -1, y: -1, targetX: -1, targetY: -1, energy: 0 };
 
     const paper = () => {
@@ -47,7 +49,7 @@ export default function Canopy() {
       const height = canvas.clientHeight || 1;
       return rect ? { top: rect.top / height, bottom: rect.bottom / height } : { top: -9, bottom: -9 };
     };
-    const draw = () => renderer.draw({ time, wind, gust, rise, pointer, paper: paper(), light });
+    const draw = () => renderer.draw({ time, wind, gust, rise, pointer, air: air.bend, paper: paper(), light });
 
     const resize = () => {
       renderer.resize(canvas.clientWidth, canvas.clientHeight, DENSITIES[density]);
@@ -65,12 +67,17 @@ export default function Canopy() {
       rise = Math.min(1, rise + dt / RISE_S);
       const scrolled = Math.abs(window.scrollY - scrollY) / (dt * 1000);
       scrollY = window.scrollY;
-      gust = damp(gust, Math.min(1, scrolled * 0.35 + pointer.energy * 0.25), scrolled > gust ? 5 : 1.1, dt);
+      gust = damp(gust, Math.min(1, scrolled * 0.35), scrolled > gust ? 2.2 : 0.9, dt);
       wind += dt * (0.8 + gust * 2.4);
-      pointer.x = damp(pointer.x, pointer.targetX, 9, dt);
-      pointer.y = damp(pointer.y, pointer.targetY, 9, dt);
-      pointer.energy = damp(pointer.energy, 0, 0.9, dt);
-      renderer.draw({ time, wind, gust, rise: 1 - Math.pow(1 - rise, 3), pointer, paper: paper(), light });
+      const { x, y } = pointer;
+      pointer.x = damp(x, pointer.targetX, 9, dt);
+      pointer.y = damp(y, pointer.targetY, 9, dt);
+      const vx = (pointer.x - x) / dt;
+      const vy = (pointer.y - y) / dt;
+      air.step(dt, canvas.clientWidth / canvas.clientHeight, pointer.x, pointer.y, vx, vy);
+      // How much the fireflies notice the cursor.
+      pointer.energy = damp(pointer.energy, Math.min(1, Math.hypot(vx, vy) * 2), 1.2, dt);
+      renderer.draw({ time, wind, gust, rise: 1 - Math.pow(1 - rise, 3), pointer, air: air.bend, paper: paper(), light });
 
       // A dropped frame is nothing; three seconds of them means a slow device.
       slowness = elapsed > 250 ? slowness : damp(slowness, elapsed > SLOW_FRAME_MS ? 1 : 0, 0.5, dt);
@@ -100,7 +107,6 @@ export default function Canopy() {
       const x = e.clientX / canvas.clientHeight;
       const y = e.clientY / canvas.clientHeight;
       if (pointer.targetX < 0) Object.assign(pointer, { x, y });
-      pointer.energy = Math.min(1, pointer.energy + Math.hypot(x - pointer.targetX, y - pointer.targetY) * 2.2);
       pointer.targetX = x;
       pointer.targetY = y;
     };

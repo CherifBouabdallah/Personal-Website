@@ -19,7 +19,7 @@ interface Channel {
 
 const CHANNELS: Channel[] = [
   { name: "GitHub", Icon: GithubIcon, display: "github.com/CherifBouabdallah", value: "https://github.com/CherifBouabdallah", url: "https://github.com/CherifBouabdallah" },
-  { name: "Email", Icon: EmailIcon, display: "chrif.bouabdallah@gmail.com", value: "chrif.bouabdallah@gmail.com", url: "mailto:chrif.bouabdallah@gmail.com" },
+  { name: "Email", Icon: EmailIcon, display: "contact@cherifbouabdallah.dev", value: "contact@cherifbouabdallah.dev", url: "mailto:contact@cherifbouabdallah.dev" },
   { name: "LinkedIn", Icon: LinkedinIcon, display: "linkedin.com/in/cherif-bouabdallah", value: "https://www.linkedin.com/in/cherif-bouabdallah/", url: "https://www.linkedin.com/in/cherif-bouabdallah/" },
 ];
 
