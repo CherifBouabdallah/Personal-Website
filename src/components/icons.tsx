@@ -27,6 +27,14 @@ export const JavaIcon = lineIcon(
   </>,
 );
 
+export const ScalaIcon = lineIcon(
+  <>
+    <path d="M5 5.5c5 0 10-.8 14-2.5v4c-4 1.7-9 2.5-14 2.5z" />
+    <path d="M5 12.5c5 0 10-.8 14-2.5v4c-4 1.7-9 2.5-14 2.5z" />
+    <path d="M5 19.5c5 0 10-.8 14-2.5v1.5c-4 1.7-9 2.5-14 2.5z" />
+  </>,
+);
+
 export const PythonIcon = lineIcon(
   <>
     <path d="M12 2v8a2 2 0 0 1-2 2H3a1 1 0 0 1-1-1V7a5 5 0 0 1 5-5h5z" />

@@ -38,7 +38,7 @@ export const TRANSLATIONS: Record<Language, Translation> = {
     monologue:
       "I am a computer science student and I enjoy designing many things, from websites and book covers to sports jerseys and more. I love playing sports and learning new skills. *I build performant front-ends, back-ends, and interactive pages that feel premium.* If you need a website for your business, you can find my contact info at the bottom of the page.",
     background:
-      "Currently pursuing Computer Science at EPFL, Lausanne — I applied as a TA for Analysis I. Having mentored two kids in math and physics, I helped them get the grades they wanted.",
+      "Currently pursuing Computer Science at EPFL, Lausanne. Having mentored two kids in math and physics, I helped them get the grades they wanted.",
     coreStack: "01 / Core Stack",
     languages: "Languages",
     skills: "Skills",
@@ -74,7 +74,7 @@ export const TRANSLATIONS: Record<Language, Translation> = {
     monologue:
       "Je suis étudiant en informatique et j'aime concevoir toutes sortes de choses, des sites web aux couvertures de livres en passant par les maillots de sport. J'aime pratiquer du sport et apprendre de nouvelles compétences. *Je conçois des front-ends, des back-ends et des pages interactives performants, au rendu premium.* Si vous avez besoin d'un site web pour votre entreprise, vous trouverez mes coordonnées en bas de la page.",
     background:
-      "Actuellement étudiant en informatique à l'EPFL, Lausanne — j'ai postulé comme assistant pour le cours d'Analyse I. Ayant encadré deux enfants en mathématiques et en physique, je les ai aidés à obtenir les notes qu'ils visaient.",
+      "Actuellement étudiant en informatique à l'EPFL, Lausanne. Ayant encadré deux enfants en mathématiques et en physique, je les ai aidés à obtenir les notes qu'ils visaient.",
     coreStack: "01 / Stack Technique",
     languages: "Langages",
     skills: "Compétences",

@@ -13,6 +13,7 @@ import {
   PhotoshopIcon,
   PythonIcon,
   RiscVIcon,
+  ScalaIcon,
   VerilogIcon,
 } from "../components/icons";
 import { useLanguage } from "../lib/language";
@@ -141,6 +142,7 @@ export default function Home() {
                   title={t.languages}
                   skills={[
                     { name: "Java", Icon: JavaIcon },
+                    { name: "Scala", Icon: ScalaIcon },
                     { name: "Python", Icon: PythonIcon },
                     { name: t.riscV, Icon: RiscVIcon },
                     { name: "Verilog", Icon: VerilogIcon },
